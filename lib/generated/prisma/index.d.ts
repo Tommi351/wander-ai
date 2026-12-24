@@ -47,6 +47,7 @@ export namespace $Enums {
   DRAFT: 'DRAFT',
   ACTIVE: 'ACTIVE',
   COMPLETED: 'COMPLETED',
+  FAILED: 'FAILED',
   ARCHIVED: 'ARCHIVED'
 };
 
@@ -3633,11 +3634,13 @@ export namespace Prisma {
   export type TripAvgAggregateOutputType = {
     budget: number | null
     travelers: number | null
+    currentVersion: number | null
   }
 
   export type TripSumAggregateOutputType = {
     budget: number | null
     travelers: number | null
+    currentVersion: number | null
   }
 
   export type TripMinAggregateOutputType = {
@@ -3655,6 +3658,7 @@ export namespace Prisma {
     userId: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    currentVersion: number | null
   }
 
   export type TripMaxAggregateOutputType = {
@@ -3672,6 +3676,7 @@ export namespace Prisma {
     userId: string | null
     createdAt: Date | null
     updatedAt: Date | null
+    currentVersion: number | null
   }
 
   export type TripCountAggregateOutputType = {
@@ -3691,6 +3696,7 @@ export namespace Prisma {
     userId: number
     createdAt: number
     updatedAt: number
+    currentVersion: number
     _all: number
   }
 
@@ -3698,11 +3704,13 @@ export namespace Prisma {
   export type TripAvgAggregateInputType = {
     budget?: true
     travelers?: true
+    currentVersion?: true
   }
 
   export type TripSumAggregateInputType = {
     budget?: true
     travelers?: true
+    currentVersion?: true
   }
 
   export type TripMinAggregateInputType = {
@@ -3720,6 +3728,7 @@ export namespace Prisma {
     userId?: true
     createdAt?: true
     updatedAt?: true
+    currentVersion?: true
   }
 
   export type TripMaxAggregateInputType = {
@@ -3737,6 +3746,7 @@ export namespace Prisma {
     userId?: true
     createdAt?: true
     updatedAt?: true
+    currentVersion?: true
   }
 
   export type TripCountAggregateInputType = {
@@ -3756,6 +3766,7 @@ export namespace Prisma {
     userId?: true
     createdAt?: true
     updatedAt?: true
+    currentVersion?: true
     _all?: true
   }
 
@@ -3862,6 +3873,7 @@ export namespace Prisma {
     userId: string
     createdAt: Date
     updatedAt: Date
+    currentVersion: number
     _count: TripCountAggregateOutputType | null
     _avg: TripAvgAggregateOutputType | null
     _sum: TripSumAggregateOutputType | null
@@ -3900,6 +3912,7 @@ export namespace Prisma {
     userId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    currentVersion?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
     versions?: boolean | Trip$versionsArgs<ExtArgs>
     conversation?: boolean | Trip$conversationArgs<ExtArgs>
@@ -3923,6 +3936,7 @@ export namespace Prisma {
     userId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    currentVersion?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["trip"]>
 
@@ -3943,6 +3957,7 @@ export namespace Prisma {
     userId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    currentVersion?: boolean
     user?: boolean | UserDefaultArgs<ExtArgs>
   }, ExtArgs["result"]["trip"]>
 
@@ -3963,9 +3978,10 @@ export namespace Prisma {
     userId?: boolean
     createdAt?: boolean
     updatedAt?: boolean
+    currentVersion?: boolean
   }
 
-  export type TripOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "title" | "destination" | "origin" | "startDate" | "endDate" | "budget" | "budgetTier" | "travelers" | "groupType" | "interests" | "status" | "itineraryJson" | "userId" | "createdAt" | "updatedAt", ExtArgs["result"]["trip"]>
+  export type TripOmit<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = $Extensions.GetOmit<"id" | "title" | "destination" | "origin" | "startDate" | "endDate" | "budget" | "budgetTier" | "travelers" | "groupType" | "interests" | "status" | "itineraryJson" | "userId" | "createdAt" | "updatedAt" | "currentVersion", ExtArgs["result"]["trip"]>
   export type TripInclude<ExtArgs extends $Extensions.InternalArgs = $Extensions.DefaultArgs> = {
     user?: boolean | UserDefaultArgs<ExtArgs>
     versions?: boolean | Trip$versionsArgs<ExtArgs>
@@ -4003,6 +4019,7 @@ export namespace Prisma {
       userId: string
       createdAt: Date
       updatedAt: Date
+      currentVersion: number
     }, ExtArgs["result"]["trip"]>
     composites: {}
   }
@@ -4445,6 +4462,7 @@ export namespace Prisma {
     readonly userId: FieldRef<"Trip", 'String'>
     readonly createdAt: FieldRef<"Trip", 'DateTime'>
     readonly updatedAt: FieldRef<"Trip", 'DateTime'>
+    readonly currentVersion: FieldRef<"Trip", 'Int'>
   }
     
 
@@ -7152,7 +7170,8 @@ export namespace Prisma {
     itineraryJson: 'itineraryJson',
     userId: 'userId',
     createdAt: 'createdAt',
-    updatedAt: 'updatedAt'
+    updatedAt: 'updatedAt',
+    currentVersion: 'currentVersion'
   };
 
   export type TripScalarFieldEnum = (typeof TripScalarFieldEnum)[keyof typeof TripScalarFieldEnum]
@@ -7514,6 +7533,7 @@ export namespace Prisma {
     userId?: StringFilter<"Trip"> | string
     createdAt?: DateTimeFilter<"Trip"> | Date | string
     updatedAt?: DateTimeFilter<"Trip"> | Date | string
+    currentVersion?: IntFilter<"Trip"> | number
     user?: XOR<UserScalarRelationFilter, UserWhereInput>
     versions?: TripVersionListRelationFilter
     conversation?: XOR<ConversationNullableScalarRelationFilter, ConversationWhereInput> | null
@@ -7536,6 +7556,7 @@ export namespace Prisma {
     userId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    currentVersion?: SortOrder
     user?: UserOrderByWithRelationInput
     versions?: TripVersionOrderByRelationAggregateInput
     conversation?: ConversationOrderByWithRelationInput
@@ -7561,6 +7582,7 @@ export namespace Prisma {
     userId?: StringFilter<"Trip"> | string
     createdAt?: DateTimeFilter<"Trip"> | Date | string
     updatedAt?: DateTimeFilter<"Trip"> | Date | string
+    currentVersion?: IntFilter<"Trip"> | number
     user?: XOR<UserScalarRelationFilter, UserWhereInput>
     versions?: TripVersionListRelationFilter
     conversation?: XOR<ConversationNullableScalarRelationFilter, ConversationWhereInput> | null
@@ -7583,6 +7605,7 @@ export namespace Prisma {
     userId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    currentVersion?: SortOrder
     _count?: TripCountOrderByAggregateInput
     _avg?: TripAvgOrderByAggregateInput
     _max?: TripMaxOrderByAggregateInput
@@ -7610,6 +7633,7 @@ export namespace Prisma {
     userId?: StringWithAggregatesFilter<"Trip"> | string
     createdAt?: DateTimeWithAggregatesFilter<"Trip"> | Date | string
     updatedAt?: DateTimeWithAggregatesFilter<"Trip"> | Date | string
+    currentVersion?: IntWithAggregatesFilter<"Trip"> | number
   }
 
   export type MessageWhereInput = {
@@ -7892,6 +7916,7 @@ export namespace Prisma {
     itineraryJson: JsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     user: UserCreateNestedOneWithoutTripsInput
     versions?: TripVersionCreateNestedManyWithoutTripInput
     conversation?: ConversationCreateNestedOneWithoutTripInput
@@ -7914,6 +7939,7 @@ export namespace Prisma {
     userId: string
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     versions?: TripVersionUncheckedCreateNestedManyWithoutTripInput
     conversation?: ConversationUncheckedCreateNestedOneWithoutTripInput
   }
@@ -7934,6 +7960,7 @@ export namespace Prisma {
     itineraryJson?: JsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     user?: UserUpdateOneRequiredWithoutTripsNestedInput
     versions?: TripVersionUpdateManyWithoutTripNestedInput
     conversation?: ConversationUpdateOneWithoutTripNestedInput
@@ -7956,6 +7983,7 @@ export namespace Prisma {
     userId?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     versions?: TripVersionUncheckedUpdateManyWithoutTripNestedInput
     conversation?: ConversationUncheckedUpdateOneWithoutTripNestedInput
   }
@@ -7977,6 +8005,7 @@ export namespace Prisma {
     userId: string
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
   }
 
   export type TripUpdateManyMutationInput = {
@@ -7995,6 +8024,7 @@ export namespace Prisma {
     itineraryJson?: JsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
   }
 
   export type TripUncheckedUpdateManyInput = {
@@ -8014,6 +8044,7 @@ export namespace Prisma {
     userId?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
   }
 
   export type MessageCreateInput = {
@@ -8446,6 +8477,17 @@ export namespace Prisma {
     not?: NestedEnumTripStatusFilter<$PrismaModel> | $Enums.TripStatus
   }
 
+  export type IntFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel>
+    in?: number[] | ListIntFieldRefInput<$PrismaModel>
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntFilter<$PrismaModel> | number
+  }
+
   export type TripVersionListRelationFilter = {
     every?: TripVersionWhereInput
     some?: TripVersionWhereInput
@@ -8478,11 +8520,13 @@ export namespace Prisma {
     userId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    currentVersion?: SortOrder
   }
 
   export type TripAvgOrderByAggregateInput = {
     budget?: SortOrder
     travelers?: SortOrder
+    currentVersion?: SortOrder
   }
 
   export type TripMaxOrderByAggregateInput = {
@@ -8500,6 +8544,7 @@ export namespace Prisma {
     userId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    currentVersion?: SortOrder
   }
 
   export type TripMinOrderByAggregateInput = {
@@ -8517,11 +8562,13 @@ export namespace Prisma {
     userId?: SortOrder
     createdAt?: SortOrder
     updatedAt?: SortOrder
+    currentVersion?: SortOrder
   }
 
   export type TripSumOrderByAggregateInput = {
     budget?: SortOrder
     travelers?: SortOrder
+    currentVersion?: SortOrder
   }
 
   export type DateTimeNullableWithAggregatesFilter<$PrismaModel = never> = {
@@ -8598,6 +8645,22 @@ export namespace Prisma {
     _count?: NestedIntFilter<$PrismaModel>
     _min?: NestedEnumTripStatusFilter<$PrismaModel>
     _max?: NestedEnumTripStatusFilter<$PrismaModel>
+  }
+
+  export type IntWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel>
+    in?: number[] | ListIntFieldRefInput<$PrismaModel>
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntWithAggregatesFilter<$PrismaModel> | number
+    _count?: NestedIntFilter<$PrismaModel>
+    _avg?: NestedFloatFilter<$PrismaModel>
+    _sum?: NestedIntFilter<$PrismaModel>
+    _min?: NestedIntFilter<$PrismaModel>
+    _max?: NestedIntFilter<$PrismaModel>
   }
 
   export type EnumMessageRoleFilter<$PrismaModel = never> = {
@@ -8696,17 +8759,6 @@ export namespace Prisma {
     _max?: NestedJsonNullableFilter<$PrismaModel>
   }
 
-  export type IntFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel>
-    in?: number[] | ListIntFieldRefInput<$PrismaModel>
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntFilter<$PrismaModel> | number
-  }
-
   export type TripVersionTripIdVersionNumberCompoundUniqueInput = {
     tripId: string
     versionNumber: number
@@ -8746,22 +8798,6 @@ export namespace Prisma {
 
   export type TripVersionSumOrderByAggregateInput = {
     versionNumber?: SortOrder
-  }
-
-  export type IntWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel>
-    in?: number[] | ListIntFieldRefInput<$PrismaModel>
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntWithAggregatesFilter<$PrismaModel> | number
-    _count?: NestedIntFilter<$PrismaModel>
-    _avg?: NestedFloatFilter<$PrismaModel>
-    _sum?: NestedIntFilter<$PrismaModel>
-    _min?: NestedIntFilter<$PrismaModel>
-    _max?: NestedIntFilter<$PrismaModel>
   }
 
   export type TripCreateNestedManyWithoutUserInput = {
@@ -9003,6 +9039,14 @@ export namespace Prisma {
     set?: $Enums.TripStatus
   }
 
+  export type IntFieldUpdateOperationsInput = {
+    set?: number
+    increment?: number
+    decrement?: number
+    multiply?: number
+    divide?: number
+  }
+
   export type UserUpdateOneRequiredWithoutTripsNestedInput = {
     create?: XOR<UserCreateWithoutTripsInput, UserUncheckedCreateWithoutTripsInput>
     connectOrCreate?: UserCreateOrConnectWithoutTripsInput
@@ -9081,14 +9125,6 @@ export namespace Prisma {
     create?: XOR<TripCreateWithoutVersionsInput, TripUncheckedCreateWithoutVersionsInput>
     connectOrCreate?: TripCreateOrConnectWithoutVersionsInput
     connect?: TripWhereUniqueInput
-  }
-
-  export type IntFieldUpdateOperationsInput = {
-    set?: number
-    increment?: number
-    decrement?: number
-    multiply?: number
-    divide?: number
   }
 
   export type TripUpdateOneRequiredWithoutVersionsNestedInput = {
@@ -9350,6 +9386,33 @@ export namespace Prisma {
     _max?: NestedEnumTripStatusFilter<$PrismaModel>
   }
 
+  export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
+    equals?: number | IntFieldRefInput<$PrismaModel>
+    in?: number[] | ListIntFieldRefInput<$PrismaModel>
+    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
+    lt?: number | IntFieldRefInput<$PrismaModel>
+    lte?: number | IntFieldRefInput<$PrismaModel>
+    gt?: number | IntFieldRefInput<$PrismaModel>
+    gte?: number | IntFieldRefInput<$PrismaModel>
+    not?: NestedIntWithAggregatesFilter<$PrismaModel> | number
+    _count?: NestedIntFilter<$PrismaModel>
+    _avg?: NestedFloatFilter<$PrismaModel>
+    _sum?: NestedIntFilter<$PrismaModel>
+    _min?: NestedIntFilter<$PrismaModel>
+    _max?: NestedIntFilter<$PrismaModel>
+  }
+
+  export type NestedFloatFilter<$PrismaModel = never> = {
+    equals?: number | FloatFieldRefInput<$PrismaModel>
+    in?: number[] | ListFloatFieldRefInput<$PrismaModel>
+    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel>
+    lt?: number | FloatFieldRefInput<$PrismaModel>
+    lte?: number | FloatFieldRefInput<$PrismaModel>
+    gt?: number | FloatFieldRefInput<$PrismaModel>
+    gte?: number | FloatFieldRefInput<$PrismaModel>
+    not?: NestedFloatFilter<$PrismaModel> | number
+  }
+
   export type NestedEnumMessageRoleFilter<$PrismaModel = never> = {
     equals?: $Enums.MessageRole | EnumMessageRoleFieldRefInput<$PrismaModel>
     in?: $Enums.MessageRole[] | ListEnumMessageRoleFieldRefInput<$PrismaModel>
@@ -9390,33 +9453,6 @@ export namespace Prisma {
     not?: InputJsonValue | JsonFieldRefInput<$PrismaModel> | JsonNullValueFilter
   }
 
-  export type NestedIntWithAggregatesFilter<$PrismaModel = never> = {
-    equals?: number | IntFieldRefInput<$PrismaModel>
-    in?: number[] | ListIntFieldRefInput<$PrismaModel>
-    notIn?: number[] | ListIntFieldRefInput<$PrismaModel>
-    lt?: number | IntFieldRefInput<$PrismaModel>
-    lte?: number | IntFieldRefInput<$PrismaModel>
-    gt?: number | IntFieldRefInput<$PrismaModel>
-    gte?: number | IntFieldRefInput<$PrismaModel>
-    not?: NestedIntWithAggregatesFilter<$PrismaModel> | number
-    _count?: NestedIntFilter<$PrismaModel>
-    _avg?: NestedFloatFilter<$PrismaModel>
-    _sum?: NestedIntFilter<$PrismaModel>
-    _min?: NestedIntFilter<$PrismaModel>
-    _max?: NestedIntFilter<$PrismaModel>
-  }
-
-  export type NestedFloatFilter<$PrismaModel = never> = {
-    equals?: number | FloatFieldRefInput<$PrismaModel>
-    in?: number[] | ListFloatFieldRefInput<$PrismaModel>
-    notIn?: number[] | ListFloatFieldRefInput<$PrismaModel>
-    lt?: number | FloatFieldRefInput<$PrismaModel>
-    lte?: number | FloatFieldRefInput<$PrismaModel>
-    gt?: number | FloatFieldRefInput<$PrismaModel>
-    gte?: number | FloatFieldRefInput<$PrismaModel>
-    not?: NestedFloatFilter<$PrismaModel> | number
-  }
-
   export type TripCreateWithoutUserInput = {
     id?: string
     title: string
@@ -9433,6 +9469,7 @@ export namespace Prisma {
     itineraryJson: JsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     versions?: TripVersionCreateNestedManyWithoutTripInput
     conversation?: ConversationCreateNestedOneWithoutTripInput
   }
@@ -9453,6 +9490,7 @@ export namespace Prisma {
     itineraryJson: JsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     versions?: TripVersionUncheckedCreateNestedManyWithoutTripInput
     conversation?: ConversationUncheckedCreateNestedOneWithoutTripInput
   }
@@ -9529,6 +9567,7 @@ export namespace Prisma {
     userId?: StringFilter<"Trip"> | string
     createdAt?: DateTimeFilter<"Trip"> | Date | string
     updatedAt?: DateTimeFilter<"Trip"> | Date | string
+    currentVersion?: IntFilter<"Trip"> | number
   }
 
   export type ConversationUpsertWithWhereUniqueWithoutUserInput = {
@@ -9601,6 +9640,7 @@ export namespace Prisma {
     itineraryJson: JsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     user: UserCreateNestedOneWithoutTripsInput
     versions?: TripVersionCreateNestedManyWithoutTripInput
   }
@@ -9622,6 +9662,7 @@ export namespace Prisma {
     userId: string
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     versions?: TripVersionUncheckedCreateNestedManyWithoutTripInput
   }
 
@@ -9716,6 +9757,7 @@ export namespace Prisma {
     itineraryJson?: JsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     user?: UserUpdateOneRequiredWithoutTripsNestedInput
     versions?: TripVersionUpdateManyWithoutTripNestedInput
   }
@@ -9737,6 +9779,7 @@ export namespace Prisma {
     userId?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     versions?: TripVersionUncheckedUpdateManyWithoutTripNestedInput
   }
 
@@ -9997,6 +10040,7 @@ export namespace Prisma {
     itineraryJson: JsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     user: UserCreateNestedOneWithoutTripsInput
     conversation?: ConversationCreateNestedOneWithoutTripInput
   }
@@ -10018,6 +10062,7 @@ export namespace Prisma {
     userId: string
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
     conversation?: ConversationUncheckedCreateNestedOneWithoutTripInput
   }
 
@@ -10053,6 +10098,7 @@ export namespace Prisma {
     itineraryJson?: JsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     user?: UserUpdateOneRequiredWithoutTripsNestedInput
     conversation?: ConversationUpdateOneWithoutTripNestedInput
   }
@@ -10074,6 +10120,7 @@ export namespace Prisma {
     userId?: StringFieldUpdateOperationsInput | string
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     conversation?: ConversationUncheckedUpdateOneWithoutTripNestedInput
   }
 
@@ -10093,6 +10140,7 @@ export namespace Prisma {
     itineraryJson: JsonNullValueInput | InputJsonValue
     createdAt?: Date | string
     updatedAt?: Date | string
+    currentVersion?: number
   }
 
   export type ConversationCreateManyUserInput = {
@@ -10118,6 +10166,7 @@ export namespace Prisma {
     itineraryJson?: JsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     versions?: TripVersionUpdateManyWithoutTripNestedInput
     conversation?: ConversationUpdateOneWithoutTripNestedInput
   }
@@ -10138,6 +10187,7 @@ export namespace Prisma {
     itineraryJson?: JsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
     versions?: TripVersionUncheckedUpdateManyWithoutTripNestedInput
     conversation?: ConversationUncheckedUpdateOneWithoutTripNestedInput
   }
@@ -10158,6 +10208,7 @@ export namespace Prisma {
     itineraryJson?: JsonNullValueInput | InputJsonValue
     createdAt?: DateTimeFieldUpdateOperationsInput | Date | string
     updatedAt?: DateTimeFieldUpdateOperationsInput | Date | string
+    currentVersion?: IntFieldUpdateOperationsInput | number
   }
 
   export type ConversationUpdateWithoutUserInput = {

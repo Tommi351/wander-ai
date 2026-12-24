@@ -38,6 +38,13 @@ export function addDays(date: Date, days: number): Date {
 // incoming database record includes the fetched conversation child relation layer.
 type PrismaTripWithConversation = Trip & {
   conversation?: Conversation | null;
+  versions?: {
+    id: string;
+    versionNumber: number;
+    changeSummary: string | null;
+    createdBy: string | null;
+    createdAt: Date;
+  }[];
 };
 
 export const toTripDTO = (trip: PrismaTripWithConversation): TripDTO => {
@@ -66,7 +73,7 @@ export const toTripDTO = (trip: PrismaTripWithConversation): TripDTO => {
         err,
       );
       // Failsafe fallback: keeps a minor layout error from crashing the entire app page fetch
-      validatedItinerary = null;
+      validatedItinerary = trip.itineraryJson as unknown as TravelItinerary;
     }
   }
 
@@ -95,6 +102,18 @@ export const toTripDTO = (trip: PrismaTripWithConversation): TripDTO => {
         : trip.updatedAt,
     // Enforce the strictly typed and validated frontend contract assignment
     itineraryJson: validatedItinerary,
+    currentVersion: trip.currentVersion ?? 1,
+    versions:
+      trip.versions?.map((v) => ({
+        id: v.id,
+        versionNumber: v.versionNumber,
+        changeSummary: v.changeSummary,
+        createdBy: v.createdBy,
+        createdAt:
+          v.createdAt instanceof Date
+            ? v.createdAt.toISOString()
+            : String(v.createdAt),
+      })) ?? [],
   };
 };
 

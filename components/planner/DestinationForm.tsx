@@ -2,6 +2,7 @@
 
 import { PlannerSubmission, PlannerUIEvent } from "@/types/global";
 import { useState } from "react";
+import { resolveStringToCityCode } from "@/lib/travel/utils";
 
 interface DestinationFormProps {
   data: PlannerSubmission;
@@ -9,21 +10,39 @@ interface DestinationFormProps {
 }
 
 const TRENDING_PLACES = [
-  "Tokyo, Japan",
-  "Paris, France",
-  "Rome, Italy",
-  "Bali, Indonesia",
+  { display: "Tokyo, Japan", mainCity: "Tokyo" },
+  { display: "Paris, France", mainCity: "Paris" },
+  { display: "Rome, Italy", mainCity: "Rome" },
+  { display: "Bali, Indonesia", mainCity: "Bali" },
 ];
 
 export function DestinationForm({ data, onSubmit }: DestinationFormProps) {
+  // Destination State: Tracks user input for travel destination
   const [destination, setDestination] = useState(
     data.tripData.destination ?? "",
   );
 
+  // Error STATE: Tracks validation alerts dynamically!
+  const [errorAlert, setErrorAlert] = useState<string | null>(null);
+
   const handleSubmit = (e: React.SubmitEvent) => {
     e.preventDefault();
+    setErrorAlert(null); // Reset alert boundary
     if (!destination.trim()) return;
-    onSubmit({ type: "destination", value: destination.trim() });
+
+    // Run your clean local look-up engine
+    const cleanDestination = resolveStringToCityCode(destination.trim());
+
+    // 🛡️ THE SECURITY GUARD GATED PATHWAY:
+    // If the helper returns null, stop execution and notify the user!
+    if (!cleanDestination) {
+      setErrorAlert(
+        `"⚠️ We couldn't recognize "${destination}". Please enter a major city or airport code (e.g. Chicago, LAX).`,
+      );
+      return;
+    }
+
+    onSubmit({ type: "destination", value: cleanDestination });
   };
 
   return (
@@ -35,9 +54,16 @@ export function DestinationForm({ data, onSubmit }: DestinationFormProps) {
         <input
           type="text"
           value={destination}
-          onChange={(e) => setDestination(e.target.value)}
+          onChange={(e) => {
+            setDestination(e.target.value);
+            if (errorAlert) setErrorAlert(null); // Surgically clear alerts on next user typing keystroke
+          }}
           placeholder="Where is your dream destination?"
-          className="flex-1 px-3 py-2.5 text-sm border border-slate-200 rounded-xl bg-slate-50 focus:bg-white focus:outline-none focus:border-blue-500 transition-colors"
+          className={`flex-1 px-3 py-2.5 text-sm border rounded-xl bg-slate-50 focus:bg-white focus:outline-none transition-colors ${
+            errorAlert
+              ? "border-red-500 focus:border-red-500 bg-red-50/10"
+              : "border-slate-200 focus:border-blue-500"
+          }`}
         />
 
         {/* PLACE 3: The Submit Action Button (Think: dark or distinct accent fill color, disabled state checks matching height) */}
@@ -50,6 +76,13 @@ export function DestinationForm({ data, onSubmit }: DestinationFormProps) {
         </button>
       </form>
 
+      {/* 🌟 DYNAMIC ERROR PRESENTATION ROW */}
+      {errorAlert && (
+        <p className="text-xs font-semibold text-red-500 bg-red-50 border border-red-100 p-2.5 rounded-xl animate-fade-in">
+          {errorAlert}
+        </p>
+      )}
+
       {/* Recommended Suggestion Layer */}
       <div className="flex flex-col gap-2">
         <label className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">
@@ -60,17 +93,17 @@ export function DestinationForm({ data, onSubmit }: DestinationFormProps) {
         <div className="grid grid-cols-2 gap-2">
           {TRENDING_PLACES.map((place) => (
             <button
-              key={place}
+              key={place.mainCity}
               type="button"
-              onClick={() =>
+              onClick={() => {
                 onSubmit({
                   type: "destination",
-                  value: place,
-                })
-              }
+                  value: place.mainCity,
+                });
+              }}
               className="p-3 text-left border border-slate-200 bg-white rounded-xl hover:border-blue-400 hover:bg-blue-50/30 transition-all font-medium text-sm text-slate-700 cursor-pointer"
             >
-              📍 {place}
+              📍 {place.display}
             </button>
           ))}
         </div>

@@ -57,7 +57,7 @@ export function ItineraryMapView({ timeline }: ItineraryMapViewProps) {
         if (cancelled) return;
 
         const encodedAddress = encodeURIComponent(address);
-        const url = `https://api.mapbox.com/search/geocode/v6/forward?q=${encodedAddress}.json?access_token=${token}`;
+        const url = `https://api.mapbox.com/search/geocode/v6/forward?q=${encodedAddress}&access_token=${token}`;
         try {
           // Fire a direct background request to Mapbox's edge forward-geocoding engine
           const response = await fetch(url, { signal: controller.signal });

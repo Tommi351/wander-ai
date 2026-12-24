@@ -13,6 +13,7 @@ import {
   PlannerUIEvent,
   PlannerUIRendererProps,
 } from "@/types/global";
+import DateForm from "./DateForm";
 
 type PlannerComponentProps = {
   data: PlannerSubmission;
@@ -25,6 +26,7 @@ const components: Record<
 > = {
   origin: OriginForm,
   destination: DestinationForm,
+  dates: DateForm,
   groupSize: GroupSizeInput,
   budget: BudgetPicker,
   duration: DurationPicker,

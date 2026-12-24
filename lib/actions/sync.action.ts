@@ -14,8 +14,9 @@ export const syncUIPreference = async (
   uiDeltaData: Partial<AITripPlanningResponse["updatedTripData"]>,
 ) => {
   try {
+    const user = await requireUser();
     // Pass standard prisma client straight to your single mapping function
-    await updateTripFromPlannerResponse(prisma, tripId, uiDeltaData);
+    await updateTripFromPlannerResponse(prisma, user.id, tripId, uiDeltaData);
     return { success: true };
   } catch (err) {
     console.error("Direct UI sync action failed:", err);
@@ -32,9 +33,12 @@ export const syncTravelPreferencesAction = async (
     if (!user.id) throw new Error("Unauthorized");
 
     // 2. Pass standard prisma client straight to your new dedicated helper
-    await updatePreferencesFromPlannerResponse(prisma, uiPreferencesData);
+    await updatePreferencesFromPlannerResponse(
+      prisma,
+      user.id,
+      uiPreferencesData,
+    );
     // If user.clerkID doesn't work, change to user.id
-
     return { success: true };
   } catch (err) {
     console.error("Direct UI preferences sync action failed:", err);

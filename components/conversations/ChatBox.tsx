@@ -27,13 +27,10 @@ const ChatBox = ({
   initialMessages,
   conversationId,
   tripId,
-  onGenerationComplete,
 }: {
   initialMessages: ConversationMessage[];
   conversationId: string;
   tripId: string;
-  // 🛡️ Phase 4C Progression Hook: Added to handle viewport switching gracefully!
-  onGenerationComplete?: (itinerary: CanonicalItinerary) => void;
 }) => {
   const router = useRouter();
 
@@ -135,22 +132,21 @@ const ChatBox = ({
         setError(
           res.error || "Failed to create your structured travel layout.",
         );
+        setIsGenerating(false);
         return;
       }
 
       // 3. TRIGGER VIEW PORT TRANSITION (Phase 4C Entry Portal!)
-      if (onGenerationComplete && res.data) {
-        onGenerationComplete(res.data);
-      }
-
       router.push(`/trips/${tripId}`);
-      router.refresh(); // Hard flushes the client-side cache for the current route
+
+      // Turning it off right here acts as a natural handler that unblocks the screen
+      // the exact second the router completes its navigation pass.
+      setIsGenerating(false);
     } catch (err) {
       console.error("Generation pipeline failure", err);
       setError(
         "A fatal transmission error occurred while launching the itinerary builder.",
       );
-    } finally {
       setIsGenerating(false);
     }
   };
@@ -181,6 +177,28 @@ const ChatBox = ({
         }));
         deltaPayload = { destination: event.value };
         textRepresentation = event.value.toString();
+        break;
+
+      case "dates":
+        setTripState((prev) => ({
+          ...prev,
+          tripData: {
+            ...prev.tripData,
+            startDate: event.value.startDate,
+            endDate: event.value.endDate,
+          },
+        }));
+
+        // Package the exact object keys expected by your syncUIPreference action!
+        deltaPayload = {
+          dates: {
+            startDate: event.value.startDate,
+            endDate: event.value.endDate,
+          },
+        };
+
+        // Create an explicit, clean text narrative so the Planner AI understands the travel window constraints
+        textRepresentation = `I have selected my travel dates: departing on ${event.value.startDate} and returning on ${event.value.endDate}.`;
         break;
       case "groupSize":
         setTripState((prev) => ({
@@ -266,11 +284,8 @@ const ChatBox = ({
       case "final":
         /* * The FinalSummaryTicket gives us the complete PlannerSubmission. This is the gateway into itinerary generation */
         setTripState(event.value);
-        handleFinalSubmission(event.value as GeneratorSubmission);
-
-        // 3. PROGRESSION ADVANCEMENT: At this point, your layout can show a
-        // cinematic loader, or your real-time listeners will automatically load Phase 5!
-        console.log("🚀 Phase 4B Gateway Initialized Successfully!");
+        void handleFinalSubmission(event.value as GeneratorSubmission);
+        // Return flatly to complete the state machine turn cleanly
         return;
       default: /* * TypeScript should make this unreachable/impossible because PlannerUIEvent is a discriminated union. */
         break;

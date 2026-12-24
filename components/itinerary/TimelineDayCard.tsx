@@ -1,8 +1,11 @@
+"use client";
+
 import { ItineraryDay } from "@/lib/validations";
 import { TimelineItemRenderer } from "./TimelineItemRenderer";
 
 type Props = {
   day: ItineraryDay;
+  tripId: string;
 };
 
 const getSection = (time: string) => {
@@ -24,7 +27,7 @@ const getSection = (time: string) => {
   return "Evening";
 };
 
-const TimelineDayCard = ({ day }: Props) => {
+const TimelineDayCard = ({ day, tripId }: Props) => {
   const grouped = {
     Morning: day.items.filter((i) => getSection(i.time) === "Morning"),
     Afternoon: day.items.filter((i) => getSection(i.time) === "Afternoon"),
@@ -53,7 +56,11 @@ const TimelineDayCard = ({ day }: Props) => {
 
               <div className="space-y-3">
                 {items.map((item) => (
-                  <TimelineItemRenderer key={item.id} item={item} />
+                  <TimelineItemRenderer
+                    key={item.id}
+                    item={item}
+                    tripId={tripId}
+                  />
                 ))}
               </div>
             </div>
