@@ -4,6 +4,13 @@ import { prisma } from "../db";
 import { requireUser } from "@/auth";
 import { toTripDTO } from "../utils";
 import { TripDTO } from "@/types/global";
+import { CanonicalItinerary, CanonicalItinerarySchema } from "../validations";
+
+export interface PollingStatusResult {
+  status: "DRAFT" | "ACTIVE" | "COMPLETED" | "FAILED" | "ARCHIVED" | string;
+  isHydrated: boolean;
+  itinerary: CanonicalItinerary | null;
+}
 
 export const getTrips = async (): Promise<TripDTO[]> => {
   const user = await requireUser();
@@ -58,6 +65,16 @@ export const getTripById = async (tripId: string) => {
       },
       include: {
         conversation: true,
+        versions: {
+          orderBy: { versionNumber: "desc" },
+          select: {
+            id: true,
+            versionNumber: true,
+            changeSummary: true,
+            createdBy: true,
+            createdAt: true,
+          },
+        },
       },
     });
 
@@ -65,5 +82,71 @@ export const getTripById = async (tripId: string) => {
   } catch (err) {
     console.error(`Critical: Failed to fetch trip ID ${tripId}:`, err);
     throw new Error("Failed to find user trip");
+  }
+};
+
+export const getTripStatus = async (
+  tripId: string,
+): Promise<PollingStatusResult | null> => {
+  const user = await requireUser();
+
+  // 🛡️ Gateway Check 1: Short-circuit immediately if the string token is broken
+  if (!tripId || tripId === "undefined") {
+    console.warn(
+      "⚠️ Query Interceptor: Aborting getTripStatus loop due to empty string token.",
+    );
+    return null;
+  }
+
+  try {
+    const trip = await prisma.trip.findFirst({
+      where: {
+        id: tripId,
+        userId: user.id,
+      },
+      select: {
+        status: true,
+        itineraryJson: true,
+      },
+    });
+
+    // 🛡️ Gateway Check 2: If no trip record matches in Neon, fail safely without throwing a crash error
+    if (!trip) {
+      console.warn(
+        `⚠️ Query Interceptor: No database layout records found matching Trip ID: [${tripId}]`,
+      );
+      return null;
+    }
+
+    let parsedItinerary = null;
+    let isHydrated = false;
+
+    if (
+      trip.itineraryJson &&
+      typeof trip.itineraryJson === "object" &&
+      "timeline" in trip.itineraryJson
+    ) {
+      parsedItinerary = CanonicalItinerarySchema.parse(trip.itineraryJson);
+
+      isHydrated = parsedItinerary.timeline.some((day) =>
+        day.items.some(
+          (item) =>
+            (item.type === "flight" || item.type === "accommodation") &&
+            item.source === "API_HYDRATED",
+        ),
+      );
+    }
+
+    return {
+      status: trip.status,
+      isHydrated,
+      itinerary: parsedItinerary,
+    };
+  } catch (err) {
+    console.error(
+      `Critical: Failed to poll dynamic real world hydration fields for trip ID: ${tripId}:`,
+      err,
+    );
+    return null;
   }
 };

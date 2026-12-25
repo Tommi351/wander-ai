@@ -14,14 +14,38 @@ export function FinalSummaryTicket({
 }: FinalSummaryTicketProps) {
   const { tripData, travelPreferences } = data;
 
-  const { origin, destination, travelers, budgetTier, duration, interests } =
-    tripData;
+  const {
+    origin,
+    destination,
+    dates,
+    travelers,
+    budgetTier,
+    duration,
+    interests,
+  } = tripData;
 
   const handleGenerate = () => {
     onSubmit({
       type: "final",
       value: data,
     });
+  };
+
+  // Helper utility to convert "YYYY-MM-DD" string tokens to local short human-readable displays (e.g. "Oct 15, 2026")
+  const formatPresentationDate = (dateString: string | null | undefined) => {
+    if (!dateString) return "Not scheduled";
+    try {
+      const dateObj = new Date(dateString);
+      if (isNaN(dateObj.getTime())) return dateString;
+      return dateObj.toLocaleDateString("en-US", {
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "UTC", // Force UTC normalization to prevent client-side multi-hour drift distortions
+      });
+    } catch {
+      return dateString;
+    }
   };
 
   return (
@@ -62,6 +86,31 @@ export function FinalSummaryTicket({
 
             <p className="font-semibold text-blue-600 text-sm truncate">
               {destination || "Not specified"}
+            </p>
+          </div>
+        </div>
+
+        {/* 🌟 NEW: Dynamic Travel Calendar Window Section */}
+        <div className="grid grid-cols-2 gap-4 border-b border-y border-slate-100/40 pb-4 bg-slate-50/50 -mx-5 px-5 py-3">
+          <div>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              🛫 Departure Window
+            </label>
+            <p className="text-xs font-mono font-bold text-slate-700">
+              {dates?.startDate
+                ? formatPresentationDate(dates.startDate)
+                : "Awaiting selection"}
+            </p>
+          </div>
+
+          <div>
+            <label className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-0.5">
+              🛬 Return Checkout
+            </label>
+            <p className="text-xs font-mono font-bold text-slate-700">
+              {dates?.endDate
+                ? formatPresentationDate(dates.endDate)
+                : "Awaiting selection"}
             </p>
           </div>
         </div>

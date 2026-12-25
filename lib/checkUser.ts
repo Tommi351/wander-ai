@@ -1,28 +1,32 @@
-import { currentUser } from "@clerk/nextjs/server";
+import { auth, currentUser } from "@clerk/nextjs/server";
 import { prisma } from "../lib/db";
 
 export const checkUser = async () => {
-  const user = await currentUser();
-  // Check for current logged in Clerk user
-  if (!user) return null;
+  // 1. Read local session JWT in ~0ms (zero external network fetch!)
+  const { userId } = await auth();
+  if (!userId) return null;
 
-  // Check if user is in the database
+  // 2. Fast database lookup—succeeds immediately for all existing users
   const loggedInUser = await prisma.user.findUnique({
-    where: { clerkId: user.id },
+    where: { clerkId: userId },
   });
-  // If user is in database, return user
+
   if (loggedInUser) {
     return loggedInUser;
   }
-  // 3. Extract the primary email from Clerk's array structure safely
+
+  // 3. Only call Clerk's REST API once on a user's very first sign-in
+  const user = await currentUser();
+  if (!user) return null;
+
   const emailAddress = user.emailAddresses?.[0]?.emailAddress;
   if (!emailAddress) {
     throw new Error("No primary email address found for this Clerk user.");
   }
-  const fullName = `${user.firstName} ${user.lastName}`.trim();
-  // If not in database, create the new user
-  const newUser = await prisma.user.create({
-    data: { clerkId: user.id, email: emailAddress, fullName: fullName },
+
+  const fullName = `${user.firstName ?? ""} ${user.lastName ?? ""}`.trim();
+
+  return prisma.user.create({
+    data: { clerkId: user.id, email: emailAddress, fullName },
   });
-  return newUser;
 };

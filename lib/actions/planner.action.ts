@@ -8,6 +8,7 @@ import { toTripPlanningState } from "../mappers/trip.mapper";
 import { toUserPreferences } from "../mappers/user.mapper";
 import { PlannerActionResult, PlannerMessageMetadata } from "@/types/global";
 import { type UserPreferences } from "../validations";
+import { requireUser } from "@/auth";
 
 export const plannerAction = async (
   conversationId: string,
@@ -15,6 +16,7 @@ export const plannerAction = async (
 ): Promise<PlannerActionResult> => {
   let savedUserMessage = null;
   try {
+    const user = await requireUser();
     // Save user message (Fast DB call)
     const saved = await createMessage(conversationId, { content });
     if (!saved.success || !saved.data) {
@@ -91,6 +93,7 @@ export const plannerAction = async (
         // Pass them as two separate arguments, not inside an object
         await updateTripFromPlannerResponse(
           tx,
+          user.id,
           tripId,
           plannerResponse.updatedTripData,
         );

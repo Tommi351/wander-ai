@@ -17,6 +17,7 @@ export const toTripPlanningState = (trip: Trip | null): TripPlanningState => {
       tripData: {
         origin: null,
         destination: null,
+        dates: null,
         travelers: null,
         duration: null,
         budgetTier: null,
@@ -29,11 +30,25 @@ export const toTripPlanningState = (trip: Trip | null): TripPlanningState => {
     };
   }
 
+  // 🛡️ Format helper: Convert Prisma DateTime objects back to pristine YYYY-MM-DD strings for the AI!
+  const formatDateString = (date: Date | null) => {
+    if (!date) return null;
+    return date.toISOString().split("T")[0]; // Extracts exactly "YYYY-MM-DD" safely
+  };
+
   return {
     tripData: {
       origin: trip.origin,
 
       destination: trip.destination,
+
+      dates:
+        trip.startDate || trip.endDate
+          ? {
+              startDate: formatDateString(trip.startDate),
+              endDate: formatDateString(trip.endDate),
+            }
+          : null,
 
       travelers: trip.travelers,
 

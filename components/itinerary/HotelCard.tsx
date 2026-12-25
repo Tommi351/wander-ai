@@ -1,67 +1,161 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { HotelItem } from "@/lib/validations";
-import { Hotel } from "lucide-react";
+import { getTripStatus } from "@/lib/queries/trip.queries";
+import { Hotel, Star, MessageSquare } from "lucide-react";
+import Image from "next/image";
 
-type Props = {
+interface HotelCardProps {
+  tripId: string;
   item: HotelItem;
-};
+}
+const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
+  // Instead of copying initialItem into state, store ONLY live polled updates!
+  const [polledItem, setPolledItem] = useState<HotelItem | null>(null);
+  const item =
+    polledItem && polledItem.id === initialItem.id ? polledItem : initialItem;
 
-const HotelCard = ({ item }: Props) => {
+  const isHydrated = item.source === "API_HYDRATED";
+
+  useEffect(() => {
+    // 🛡️ Circuit Breaker: If the item arrived pre-hydrated, terminate the polling sequence instantly
+    if (item.source === "API_HYDRATED") return;
+
+    // 🛡️ Guard Rail 2: CRITICAL! Block execution immediately if tripId is invalid or undefined!
+    // This completely stops your code from making invalid database queries.
+    if (!tripId || tripId === "undefined") {
+      console.error(
+        `❌ HotelCard Execution Blocked: Received invalid Trip ID token [${tripId}]`,
+      );
+      return;
+    }
+
+    // 🔄 Poll your database status endpoint every 3 seconds to watch for the background worker's write
+    const pollingInterval = setInterval(async () => {
+      try {
+        // Get dynamic itinerary
+        const dynamicItinerary = await getTripStatus(tripId);
+
+        if (!dynamicItinerary) return;
+
+        // Flatten down timeline items safely using your typed schema contracts
+        const allTimelineItems = dynamicItinerary?.itinerary?.timeline.flatMap(
+          (day) => day.items,
+        );
+
+        // Primary Target Finder: Attempt to match by unique tracking token ID
+        const freshData = allTimelineItems?.find(
+          (i) => i.id === item.id && i.type === "accommodation",
+        );
+
+        // 🌟 SUCCESS BREAKOUT PATH: Break interval loop if ID reads API_HYDRATED
+        if (freshData && freshData.source === "API_HYDRATED") {
+          console.log(
+            `🎉 Card Hydrator SUCCESS [${item.id}]: Precise ID match secured.`,
+          );
+          setPolledItem(freshData as HotelItem);
+          clearInterval(pollingInterval);
+          return;
+        }
+
+        if (
+          dynamicItinerary.status === "COMPLETED" ||
+          dynamicItinerary.status === "FAILED"
+        ) {
+          clearInterval(pollingInterval);
+        }
+      } catch (err) {
+        console.error(`Failed background sync for item ${item.id}:`, err);
+      }
+    }, 3000);
+
+    return () => clearInterval(pollingInterval);
+  }, [item.id, item.type, item.source, item.title, tripId]);
   return (
-    <div className="w-full bg-white border border-slate-200/80 rounded-2xl p-5 shadow-xs hover:shadow-sm transition-all duration-200">
-      {/* Top Banner Row */}
-      <div className="flex justify-between items-center border-b border-slate-100 pb-3 mb-3">
-        <div className="flex items-center space-x-2">
-          <Hotel className="mt-1 h-5 w-5 text-emerald-600" />
-          <div>
-            <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">
-              Accommodation Anchor
-            </span>
-            <p className="text-xs font-semibold text-emerald-600 mt-0.5">
-              Check-In Flow: {item.time}
-            </p>
-          </div>
+    <div className="flex-1 w-full flex flex-col justify-between min-w-0 sm:pl-2">
+      <div className="w-full">
+        {/* Header Metric Line Row */}
+        <div className="flex flex-row items-center justify-between gap-x-2 gap-y-1 mb-1.5 w-full">
+          <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400 flex items-center gap-1">
+            <Hotel className="h-3 w-3 text-slate-400" /> Accommodation Anchor
+          </span>
+
+          {/* Dynamic Rating Stars render row */}
+          {isHydrated && item.propertyClass && (
+            <div className="flex items-center text-amber-400 shrink-0">
+              {Array.from({ length: Math.min(item.propertyClass, 5) }).map(
+                (_, i) => (
+                  <Star key={i} className="h-3 w-3 fill-current" />
+                ),
+              )}
+            </div>
+          )}
         </div>
 
-        <span className="text-[9px] bg-emerald-50 border border-emerald-100 font-extrabold px-2 py-0.5 rounded-md text-emerald-700 uppercase tracking-wide">
-          Suggested Stay
-        </span>
+        {/* Hotel Name Title Container */}
+        <h4 className="text-lg font-black text-slate-800 tracking-tight leading-snug w-full block">
+          {item.title}
+        </h4>
+
+        {/* Location Vector Layout */}
+        <div className="flex items-start space-x-1.5 mt-2 w-full min-w-0">
+          <span className="text-xs shrink-0 mt-0.5">📍</span>
+          {/* 🚀 FLEX-GROW RADICAL EXPANSION: Ensure text stretches out across the entire center layout grid */}
+          <p className="text-xs text-slate-500 font-medium leading-relaxed whitespace-pre-line wrap-break-word flex-1 w-full">
+            {item.location?.address || "Address parsing allocation active..."}
+          </p>
+        </div>
+
+        {/* Dynamic Review Sub-Module Tracker Section */}
+        {isHydrated && item.reviewScore !== null && (
+          <div className="flex items-center gap-2 mt-3 bg-slate-50 border border-slate-100 rounded-lg p-1.5 w-fit">
+            <div className="bg-emerald-600 text-white font-black text-xs px-1.5 py-0.5 rounded shadow-xs">
+              {item.reviewScore.toFixed(1)}
+            </div>
+            <div className="text-[10px] font-bold text-slate-700">
+              {item.reviewScoreWord || "Excellent"}
+            </div>
+            <div className="text-[9px] text-slate-400 flex items-center gap-0.5 font-medium">
+              <MessageSquare className="h-2.5 w-2.5" /> (
+              {item.reviewCount?.toLocaleString()} reviews)
+            </div>
+          </div>
+        )}
       </div>
 
-      {/* Main Content Body */}
-      <div className="flex justify-between items-start gap-4">
-        <div className="space-y-1.5 flex-1 min-w-0">
-          <h4 className="text-sm font-black text-slate-800 tracking-tight leading-snug truncate">
-            {item.title}
-          </h4>
-
-          {/* Nested Location Rendering Vector */}
-          <div className="flex items-start space-x-1 pt-0.5">
-            <span className="text-xs shrink-0 mt-0.5">📍</span>
-            <p className="text-xs text-slate-500 font-medium leading-relaxed wrap-break-word">
-              {item.location?.address || "Address provisioning pending..."}
-            </p>
-          </div>
-
-          <div className="flex gap-1.5 pt-2">
-            <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-bold">
-              {item.nights} Night(s)
-            </span>
-            <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-bold">
-              Checkout: {item.checkOut || "11:00 AM"}
-            </span>
-          </div>
+      {/* Action and Timing Meta Control Row Footer */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mt-5 pt-3 border-t border-slate-100 w-full">
+        <div className="flex gap-2">
+          <span className="text-[10px] bg-slate-50 border border-slate-100/80 text-slate-600 px-2.5 py-1 rounded-md font-bold tracking-tight">
+            {item.nights} Night(s)
+          </span>
+          <span className="text-[10px] bg-slate-50 border border-slate-100/80 text-slate-600 px-2.5 py-1 rounded-md font-bold tracking-tight">
+            Out: {item.checkOut || "11:00 AM"}
+          </span>
         </div>
 
-        {/* Financial Column Block */}
-        <div className="text-right shrink-0">
-          <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">
-            Estimated Cost:
-          </span>
-          <span className="text-lg font-black text-slate-800 tracking-tight block mt-0.5">
-            {item.cost === 0 ? "FREE" : `$${item.cost}`}
-          </span>
+        {/* Financial cost tracking block */}
+        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-4">
+          <div className="text-left sm:text-right">
+            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">
+              Total Stay Cost
+            </span>
+            <span className="text-xl font-black text-slate-900 tracking-tight block leading-none">
+              {item.cost === 0 ? "FREE" : `$${item.cost.toLocaleString()}`}
+            </span>
+          </div>
+
+          <button
+            disabled={!isHydrated}
+            className={`text-[10px] font-bold px-4 py-2 rounded-lg border transition-all duration-150 shrink-0 ${
+              isHydrated
+                ? "bg-slate-900 border-slate-900 text-white hover:bg-slate-800 cursor-pointer shadow-xs active:scale-98"
+                : "bg-slate-50 border-slate-100 text-slate-400 cursor-not-allowed"
+            }`}
+          >
+            {isHydrated ? "Select Room" : "Locking Rates..."}
+          </button>
         </div>
       </div>
     </div>

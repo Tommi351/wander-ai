@@ -13,7 +13,6 @@ import { BudgetTier, Prisma } from "../generated/prisma";
 
 import { z } from "zod";
 import { addDays } from "../utils";
-import { requireUser } from "@/auth";
 
 const plannerJsonSchema = z.toJSONSchema(AITripPlanningResponseSchema);
 
@@ -101,16 +100,12 @@ Do not overwrite trip-specific information.`,
 
 export async function updateTripFromPlannerResponse(
   db: Prisma.TransactionClient | typeof prisma,
+  userId: string,
   tripId: string,
   data: Partial<AITripPlanningResponse["updatedTripData"]>,
 ) {
-  const user = await requireUser();
-
   const existingTrip = await db.trip.findUnique({
-    where: { id: tripId, userId: user.id },
-    select: {
-      startDate: true,
-    },
+    where: { id: tripId, userId: userId },
   });
 
   const updateData: Prisma.TripUpdateInput = {
@@ -120,19 +115,37 @@ export async function updateTripFromPlannerResponse(
     budgetTier: data.budgetTier ? BUDGET_TIER_MAP[data.budgetTier] : undefined,
     interests:
       data.interests && data.interests.length > 0 ? data.interests : undefined,
+    startDate: data.dates?.startDate
+      ? new Date(data.dates.startDate)
+      : undefined,
+    endDate: data.dates?.endDate ? new Date(data.dates.endDate) : undefined,
   };
 
-  if (data.duration !== undefined && existingTrip?.startDate) {
-    updateData.endDate = addDays(
-      existingTrip.startDate,
-      data.duration as number,
-    );
+  // Tomorrow Date fallback
+  let computedStartDate = existingTrip?.startDate
+    ? new Date(existingTrip.startDate)
+    : null;
+
+  if (!computedStartDate) {
+    // Creates today date
+    computedStartDate = new Date();
+    // Advance it exactly one week into the future to completely bypass same-day time-zone API crashes!
+    computedStartDate.setDate(computedStartDate.getDate() + 30);
+  }
+
+  // If the planner extracts a duration value, execute your 'addDays' utility safely
+  if (data.duration !== undefined) {
+    updateData.endDate = addDays(computedStartDate, data.duration as number);
+
+    if (!existingTrip?.startDate) {
+      updateData.startDate = computedStartDate;
+    }
   }
 
   return db.trip.update({
     where: {
       id: tripId,
-      userId: user.id,
+      userId: userId,
     },
     data: updateData,
   });
@@ -140,15 +153,14 @@ export async function updateTripFromPlannerResponse(
 
 export async function updatePreferencesFromPlannerResponse(
   db: Prisma.TransactionClient | typeof prisma,
+  userId: string,
   preferencesData: NonNullable<AITripPlanningResponse["travelPreferences"]>,
 ) {
-  const user = await requireUser();
-
   if (!preferencesData) return null;
 
   // 1. Fetch the user's existing JSON preferences block to prevent wiping out unmentioned keys
   const userPreferences = await db.user.findUnique({
-    where: { id: user.id },
+    where: { id: userId },
     select: { preferences: true },
   });
 
@@ -179,7 +191,7 @@ export async function updatePreferencesFromPlannerResponse(
   // 3. Write the fully synchronized JSON object back to your User model
   return db.user.update({
     where: {
-      id: user.id,
+      id: userId,
     },
     data: {
       // Prisma cleanly serializes this JavaScript object directly into Postgres JSONB format

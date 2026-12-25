@@ -106,15 +106,6 @@ export const deleteTrip = async (tripId: string) => {
 
   try {
     await prisma.$transaction(async (tx) => {
-      // STEP 2a: Delete the child data first (TripVersion)
-      // We use deleteMany because a trip can have multiple versions
-      await tx.tripVersion.deleteMany({
-        where: {
-          tripId: tripId,
-          userId: user.id,
-        },
-      });
-
       // STEP 2b: Now that the history is wiped, delete the parent (Trip)
       await tx.trip.delete({
         where: {

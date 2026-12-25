@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { TripStatus } from "./generated/prisma";
+import { kMaxLength } from "buffer";
 
 export const CreateTripSchema = z
   .object({
@@ -162,6 +163,7 @@ export type StoredUserPreferences = z.infer<typeof StoredUserPreferencesSchema>;
 export const PLANNER_UI_TYPES = [
   "origin",
   "destination",
+  "dates",
   "groupSize",
   "budget",
   "duration",
@@ -190,6 +192,20 @@ export const AITripPlanningResponseSchema = z.object({
 
     destination: z.string().trim().min(1).nullable(),
 
+    // 🌟 THE CLEAN WRAPPER: Group your calendar parameters under a single key!
+    dates: z
+      .object({
+        startDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable(),
+        endDate: z
+          .string()
+          .regex(/^\d{4}-\d{2}-\d{2}$/)
+          .nullable(),
+      })
+      .nullable(),
+
     travelers: z.number().int().positive().nullable(),
 
     budgetTier: z.enum(["budget", "mid-range", "luxury"]).nullable(),
@@ -206,6 +222,133 @@ export const AITripPlanningResponseSchema = z.object({
 
 export type AITripPlanningResponse = z.infer<
   typeof AITripPlanningResponseSchema
+>;
+
+// Tools
+const TimeRangeFilterSchema = z
+  .object({
+    from: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .describe("Start time in 24-hour military format (e.g., '08:00')"),
+    to: z
+      .string()
+      .regex(/^\d{2}:\d{2}$/)
+      .describe("End time in 24-hour military format (e.g., '22:00')"),
+  })
+  .optional()
+  .nullable()
+  .default(null);
+
+export const SearchFlightsToolSchema = z.object({
+  // 🌟 ADD THESE TWO CONTROL FIELDS TO PRESERVE PIPELINE PROVENANCE:
+  id: z.string(), // Forces the model to pass the original item ID (e.g., "flight_0")
+  time: z.string(), // Forces the model to preserve the original display time (e.g., "08:30 AM")
+
+  slices: z
+    .array(
+      z.object({
+        origin: z.string().length(3).toUpperCase(),
+        destination: z.string().length(3).toUpperCase(),
+        departure_date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+        departure_time: TimeRangeFilterSchema,
+        arrival_time: TimeRangeFilterSchema,
+      }),
+    )
+    .min(1)
+    .max(5),
+  cabinClass: z
+    .enum(["economy", "premium_economy", "business", "first"])
+    .default("economy"),
+});
+
+export type SearchFlightsToolInput = z.infer<typeof SearchFlightsToolSchema>;
+
+export const SearchHotelsToolSchema = z.object({
+  // 🌟 Pipeline Provenance Identity Anchors
+  id: z
+    .string()
+    .describe(
+      "The original item ID string from the timeline node layout (e.g., 'accommodation_0')",
+    ),
+  time: z
+    .string()
+    .describe(
+      "The presentation time string from the timeline node layout (e.g., '03:00 PM')",
+    ),
+
+  // Core Search Properties
+  destination: z
+    .string()
+    .min(2)
+    .describe("Plain text city name (e.g., 'Tokyo' or 'Paris')"),
+  checkInDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .describe("Check-in date formatted as YYYY-MM-DD"),
+  checkOutDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/)
+    .describe("Check-out date formatted as YYYY-MM-DD"),
+
+  // Optional primitives with secure fallbacks
+  guests: z.number().int().positive().default(1),
+  rooms: z.number().int().positive().default(1),
+
+  // 🌟 ALIGN THE GATEWAY: Accepts the AI's index selections flawlessly!
+  selectedIndex: z.number().int().min(0).optional().default(0),
+});
+
+export type SearchHotelsToolInput = z.infer<typeof SearchHotelsToolSchema>;
+
+export const SearchActivitesToolSchema = z.object({
+  // 🌟 CONTROL PIPELINE PROVENANCE: Handcuff the ID exclusively to activity arrays
+  id: z
+    .string()
+    .describe(
+      "The original, unmodified unique item ID string from the timeline node layout. This MUST correspond to an activity element ONLY (e.g., 'activity_0', 'activity_1'). You are strictly forbidden from passing flight or accommodation IDs into this tool.",
+    ),
+
+  time: z
+    .string()
+    .describe(
+      "The presentation display time string from the timeline node layout node matching this specific item (e.g., '03:00 PM', '07:30 PM').",
+    ),
+
+  // Core Search Properties matching Foursquare's 'near' target
+  destination: z
+    .string()
+    .min(2)
+    .describe(
+      "Plain text city name or locality serving as the geographic anchor for the local place search (e.g., 'Tokyo', 'Paris'). Maps straight to Foursquare's 'near' filter.",
+    ),
+
+  // 🚀 THE ANTI-LEAK PERIMETER: Enforce explicit venue keyword constraints
+  query: z
+    .string()
+    .min(2)
+    .describe(
+      "The highly specific target venue name, point of interest, landmark, or local attraction keyword string to search for (e.g., 'Sukiyabashi Jiro', 'Meiji Shrine', 'Tokyo Disneyland'). This MUST be a local experience name. You are strictly forbidden from passing flight names or hotel listings into this field.",
+    ),
+
+  category: z
+    .enum([
+      "Sightseeing",
+      "Culinary",
+      "Nightlife",
+      "Shopping",
+      "Transit",
+      "Adventure",
+      "Culture",
+    ])
+    .default("Sightseeing")
+    .describe(
+      "The classification category tag mapping closest to the experience target context profile.",
+    ),
+});
+
+export type SearchActivitiesToolInput = z.infer<
+  typeof SearchActivitesToolSchema
 >;
 
 // 🌍 Shared Location Blueprint (Fully nullable until Phase 7)
@@ -258,11 +401,20 @@ export const HotelItemSchema = z.object({
   bookingUrl: z.string().nullable(), // Nullable or optional until Phase 7
   source: VerificationSourceSchema.default("AI_SUGGESTION"),
 
-  //Optional/Nullable Primitives until Phase 7 kicks in and Booking.com API is used
+  // PHASE 7 DATACRAWLER VISUAL & RATINGS KEYS:
+  reviewCount: z.number().int().nonnegative().nullable().default(null),
+  reviewScore: z.number().min(0).max(10).nullable().default(null),
+  reviewScoreWord: z.string().nullable().default(null),
+  propertyClass: z.number().int().min(0).max(5).nullable().default(null), // Hotel Stars
+  photoUrl: z.string().nullable().default(null), // Primary image container link
+
+  // PHASE 7 HOTEL PRIMITIVES:
+  checkInDate: z.string().nullable().default(null), // e.g., "2026-11-12"
+  checkOutDate: z.string().nullable().default(null), // e.g., "2026-11-15"
+  checkIn: z.string().default("03:00 PM"), // e.g., "02:00 PM" (from API)
+  checkOut: z.string().default("11:00 AM"), // e.g., "12:00 PM" (from API)
   pricePerNight: z.number().nonnegative().optional(),
   nights: z.number().int().positive().default(1),
-  checkIn: z.string().default("03:00 PM"),
-  checkOut: z.string().default("11:00 AM"),
 });
 
 // 🍽️ Track-Safe Activity Blueprint
@@ -270,14 +422,18 @@ export const ActivityItemSchema = z.object({
   id: z.string(),
   type: z.literal("activity"),
   time: z.string(),
-  title: z.string(), // Description name
+  title: z.string(), // Maps to venue name
   cost: z.number().nonnegative(),
   location: GeoLocationSchema,
-  bookingUrl: z.string().nullable(), // Nullable/Optional until Phase 7 and Viator API is used
+  bookingUrl: z.string().nullable(), // Nullable/Optional until Phase 7
   source: VerificationSourceSchema.default("AI_SUGGESTION"),
 
+  // Extended UI Metadata/Phase 7 primitives
+  query: z.string().nullable().default(null),
   duration: z.string().default("2 Hours"),
   category: z.string().default("Sightseeing"),
+  rating: z.number().nonnegative().nullable().default(null), // 🚀 NEW: Leverage Foursquare's raw live rating float!
+  photoUrl: z.string().nullable().default(null), // 🚀 NEW: Standardize visual image asset injection mapping!
 });
 
 // 👑 Option 3 Style Discriminated Union for Timeline Loop Rendering
@@ -318,18 +474,40 @@ export const LLMItineraryGenerationSchema = z.object({
       date: z.string(),
       items: z.array(
         z.object({
-          id: z.string(), // e.g., "flight_0" or "activity_1"
+          id: z.string(), // e.g., "flight_0", "accommodation_0", "activity_0"
           type: z.enum(["flight", "accommodation", "activity"]),
           time: z.string(), // e.g., "08:30 AM"
-          title: z.string(), // e.g., "Flight from NYC to Lisbon" or "Waterfront Hotel Concept"
+          title: z.string(), // Keep concise (3–6 words)
           cost: z.number().nonnegative(),
-
-          // 🛡️ Track A Law: The AI provides the raw text suggestion here
           address: z.string().nullable().default(null),
 
-          // Activity specific fields directly on the object (No nested options!)
-          duration: z.string().nullable().default("2 Hours"),
-          category: z.string().nullable().default("Sightseeing"),
+          // Flight Track-A Hints (null for non-flights)
+          airline: z.string().nullable().default(null),
+          flightNumber: z.string().nullable().default(null),
+          departureAirport: z.string().nullable().default(null),
+          arrivalAirport: z.string().nullable().default(null),
+          departure_time: TimeRangeFilterSchema,
+          arrival_time: TimeRangeFilterSchema,
+          departureTime: z.string().nullable().default(null),
+          arrivalTime: z.string().nullable().default(null),
+
+          // Accommodation Track-A Hints (null for non-accommodations)
+          checkInDate: z.string().nullable().default(null), // YYYY-MM-DD
+          checkOutDate: z.string().nullable().default(null), // YYYY-MM-DD
+          nights: z.number().int().positive().nullable().default(1),
+
+          // Activity Track-A Hints (null for non-activities)
+          query: z.string().nullable().default(null),
+          duration: z.string().default("2 Hours"),
+          category: z.enum([
+            "Sightseeing",
+            "Culinary",
+            "Nightlife",
+            "Shopping",
+            "Transit",
+            "Culture",
+            "Adventure",
+          ]),
         }),
       ),
     }),
@@ -345,3 +523,43 @@ export type ItineraryDay = z.infer<typeof ItineraryDaySchema>;
 export type TravelItinerary = z.infer<typeof CanonicalItinerarySchema>;
 // This ensures TravelItinerary and CanonicalItinerary are perfectly unified!
 export type CanonicalItinerary = TravelItinerary;
+
+// Versioning Stuff
+// Reuse the exact slim item schema from Track A so OpenAI strict mode is 100% happy
+const PatchItemSchema =
+  LLMItineraryGenerationSchema.shape.timeline.element.shape.items.element;
+
+const ReplaceItemPatch = z.object({
+  type: z.literal("REPLACE_ITEM"),
+  dayNumber: z.number().int().positive(),
+  targetItemId: z.string(), // Exact existing ID from the itinerary
+  newItem: PatchItemSchema,
+});
+
+const AddItemPatch = z.object({
+  type: z.literal("ADD_ITEM"),
+  dayNumber: z.number().int().positive(),
+  newItem: PatchItemSchema,
+});
+
+const removeItemPatch = z.object({
+  type: z.literal("REMOVE_ITEM"),
+  dayNumber: z.number().int().positive(),
+  targetItemId: z.string(), // Exact existing ID to delete (e.g., "activity_4")
+});
+
+export const PatchSchema = z.discriminatedUnion("type", [
+  ReplaceItemPatch,
+  AddItemPatch,
+  removeItemPatch,
+]);
+
+export const ModificationAgentResponseSchema = z.object({
+  assistantReply: z.string(), // Friendly confirmation message shown to the user in chat
+  changeSummary: z.string(), // Short Git-style log saved to TripVersion (e.g., "Added Ichiran Ramen on Day 3")
+  patches: z.array(PatchSchema),
+});
+
+export type ModificationAgentResponse = z.infer<
+  typeof ModificationAgentResponseSchema
+>;
