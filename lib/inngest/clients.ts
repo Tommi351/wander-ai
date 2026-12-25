@@ -19,5 +19,6 @@ export const tripHydrateRequested = eventType("trip/hydrate.requested", {
     tripId: string;
     userId: string;
     validatedItinerary: CanonicalItinerary;
+    version?: number;
   }>(),
 });

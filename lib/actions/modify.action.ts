@@ -76,6 +76,32 @@ export const modifyItineraryAction = async ({
       };
     }
 
+    // Validate all patch targets so the LLM don't create bogus versions
+    for (const patch of modResult.patches) {
+      const targetDay = currentItinerary.timeline.find(
+        (d) => d.dayNumber === patch.dayNumber,
+      );
+      if (!targetDay) {
+        return {
+          success: false,
+          error: `Could not apply edit: Day ${patch.dayNumber} does not exist in this itinerary.`,
+        };
+      }
+
+      if (patch.type === "REPLACE_ITEM" || patch.type === "REMOVE_ITEM") {
+        const itemExists = targetDay.items.some(
+          (i) => i.id === patch.targetItemId,
+        );
+        if (!itemExists) {
+          return {
+            success: false,
+            error:
+              "Could not apply edit because the referenced itinerary item was not found.",
+          };
+        }
+      }
+    }
+
     // Stage 3: Patch Applier and Normalization
     let updatedTimeline = [...currentItinerary.timeline];
 
@@ -133,9 +159,11 @@ export const modifyItineraryAction = async ({
       timeline: updatedTimeline,
     });
 
-    const needsHydration = currentItinerary.timeline.some((day) =>
+    const needsHydration = validatedItinerary.timeline.some((day) =>
       day.items.some((item) => item.source === "AI_SUGGESTION"),
     );
+
+    const nextVersion = expectedVersion + 1;
 
     // Stage 4. Save the new itinerary and only create a TripVersion row if the currentVersion hasn't changed
     await prisma.$transaction(async (tx) => {
@@ -157,6 +185,21 @@ export const modifyItineraryAction = async ({
         throw new Error("Concurrency Conflict");
       }
 
+      // Ensure baseline snapshot (expectedVersion) exists so legacy trips can always undo
+      await tx.tripVersion.upsert({
+        where: {
+          tripId_versionNumber: { tripId, versionNumber: expectedVersion },
+        },
+        update: {},
+        create: {
+          tripId,
+          versionNumber: expectedVersion,
+          itineraryJson: currentItinerary as Prisma.InputJsonValue,
+          changeSummary: "Initial itinerary",
+          createdBy: "ai",
+        },
+      });
+
       // Create the version snapshot
       await tx.tripVersion.create({
         data: {
@@ -171,13 +214,25 @@ export const modifyItineraryAction = async ({
 
     // Stage 5: Conditional Track B Re-hydration (only for added/replaced items)
     if (needsHydration) {
-      await inngest.send(
-        tripHydrateRequested.create({
-          tripId,
-          userId: user.id,
-          validatedItinerary,
-        }),
-      );
+      try {
+        await inngest.send(
+          tripHydrateRequested.create({
+            tripId,
+            userId: user.id,
+            validatedItinerary,
+            version: nextVersion,
+          }),
+        );
+      } catch (inngestErr) {
+        console.error(
+          "⚠️ Inngest unreachable during modify; unlocking trip safely:",
+          inngestErr,
+        );
+        await prisma.trip.updateMany({
+          where: { id: tripId, userId: user.id, currentVersion: nextVersion },
+          data: { status: "COMPLETED" },
+        });
+      }
     }
 
     // Stage 6: Return the result to the UI
@@ -188,7 +243,7 @@ export const modifyItineraryAction = async ({
       assistantReply: modResult.assistantReply,
       didModify: true,
       needsHydration,
-      newVersion: expectedVersion + 1,
+      newVersion: nextVersion,
     };
   } catch (error) {
     console.error("Failed to modify itinerary: ", error);
@@ -318,13 +373,25 @@ export const restoreTripVersionAction = async ({
 
     // 6. If the restored snapshot had unhydrated items, trigger Track B
     if (needsHydration) {
-      await inngest.send(
-        tripHydrateRequested.create({
-          tripId,
-          userId: user.id,
-          validatedItinerary: restoredItinerary,
-        }),
-      );
+      try {
+        await inngest.send(
+          tripHydrateRequested.create({
+            tripId,
+            userId: user.id,
+            validatedItinerary: restoredItinerary,
+            version: nextVersion,
+          }),
+        );
+      } catch (inngestErr) {
+        console.error(
+          "⚠️ Inngest unreachable during modify; unlocking trip safely:",
+          inngestErr,
+        );
+        await prisma.trip.updateMany({
+          where: { id: tripId, userId: user.id, currentVersion: nextVersion },
+          data: { status: "COMPLETED" },
+        });
+      }
     }
 
     revalidatePath(`/trips/${tripId}`);

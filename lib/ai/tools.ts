@@ -191,6 +191,7 @@ export const TRAVEL_TOOLS_REGISTRY: ChatCompletionTool[] = [
               "Shopping",
               "Transit",
               "Culture",
+              "Adventure",
             ],
             description:
               "The action discriminator classification context tag matching the nature of the target event entry.",

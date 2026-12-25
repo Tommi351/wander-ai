@@ -12,6 +12,7 @@ export async function executeBackgroundHydration(
   tripId: string,
   baseItinerary: CanonicalItinerary,
   userId: string,
+  expectedVersion?: number,
 ) {
   console.log(
     `🎬 Background Worker: Starting background hydration loop for Trip ID: ${tripId}`,
@@ -55,47 +56,59 @@ export async function executeBackgroundHydration(
     );
 
     // 3. Extract successful tool response arrays out of the ledger log history
-    const toolOutputs = enrichedMessageLogs
-      .filter((msg) => msg.role === "tool")
-      .map((msg) => {
-        try {
-          return JSON.parse(msg.content as string);
-        } catch {
-          return null;
+    // Keep the FINAL tool selection per item ID (in case the agent corrected a search)
+    const latestToolOutputsById = new Map<string, any>();
+    for (const msg of enrichedMessageLogs) {
+      if (msg.role !== "tool") continue;
+      try {
+        const parsed = JSON.parse(msg.content as string);
+        if (
+          parsed &&
+          typeof parsed === "object" &&
+          parsed.id &&
+          (parsed.type === "flight" ||
+            parsed.type === "accommodation" ||
+            parsed.type === "activity")
+        ) {
+          latestToolOutputsById.set(String(parsed.id), parsed);
         }
-      })
-      .filter(
-        (output) =>
-          output !== null &&
-          typeof output === "object" &&
-          (output.type === "flight" ||
-            output.type === "accommodation" ||
-            output.type === "activity"),
-      );
+      } catch {
+        // Ignore non-JSON tool messages
+      }
+    }
 
-    if (toolOutputs.length === 0) {
+    const versionWhere = {
+      id: tripId,
+      userId,
+      ...(expectedVersion !== undefined
+        ? { currentVersion: expectedVersion }
+        : {}),
+    };
+
+    if (latestToolOutputsById.size === 0) {
       console.log(
-        "ℹ️ Background Worker: No live flight, hotel, or activity selections returned by tool layers. Keeping provisional Track A items.",
+        "ℹ️ Background Worker: No live selections returned. Marking matching version COMPLETED.",
       );
-
-      // 🌟 THE LIFECYCLE FIX: Explicitly mutate the trip status cell to break the frontend deadlock!
-      // This tells your long-polling components that processing is 100% complete.
-      await prisma.trip.update({
-        where: { id: tripId, userId: userId },
-        data: {
-          status: "COMPLETED", // 🚀 Switches state to unblock client-side routers!
-        },
+      await prisma.trip.updateMany({
+        where: versionWhere,
+        data: { status: "COMPLETED" },
       });
       return;
     }
 
     // 4. Fetch the absolute latest itineraryJson state from Neon to prevent data race write overrides
-    const cleanTripRecord = await prisma.trip.findUnique({
-      where: { id: tripId, userId: userId },
-      select: { itineraryJson: true },
+    const cleanTripRecord = await prisma.trip.findFirst({
+      where: versionWhere,
+      select: { itineraryJson: true, currentVersion: true },
     });
 
-    if (!cleanTripRecord || !cleanTripRecord.itineraryJson) return;
+    if (!cleanTripRecord || !cleanTripRecord.itineraryJson) {
+      console.log(
+        `⏭️ Background Worker: Version changed before commit for Trip ${tripId}. Discarding stale results.`,
+      );
+      return;
+    }
+
     const currentItinerary =
       cleanTripRecord.itineraryJson as CanonicalItinerary;
 
@@ -103,62 +116,72 @@ export async function executeBackgroundHydration(
     const updatedTimeline = currentItinerary.timeline.map((day) => ({
       ...day,
       items: day.items.map((item) => {
-        // Cross-reference using the unique structural tracking ID string tokens
-        const matchedLiveData = toolOutputs.find(
-          (liveData) => liveData.id === item.id,
-        );
-
-        // 🌟 ADD THIS TEMPORARY DEBUG TRACKER LOG FOR BOTH ACCOMMODATION AND ACTIVITY:
-        if (item.type === "accommodation") {
-          console.log(
-            `🔍 [ID Check] Timeline Item ID is: "${item.id}". Available tool IDs are:`,
-            toolOutputs.map((t) => t.id),
-          );
-        }
-
-        if (item.type === "activity") {
-          console.log(
-            `🔍 [ID Check] Timeline Item ID is: "${item.id}". Available tool IDs are:`,
-            toolOutputs.map((t) => t.id),
-          );
-        }
-
+        const matchedLiveData = latestToolOutputsById.get(item.id);
         if (matchedLiveData) {
-          console.log(
-            `🎯 Background Worker: Hydrated item [${item.id}] successfully with live verified ${matchedLiveData.type === "flight" ? "Duffel" : "Booking.com"} data!`,
-          );
           return {
             ...item,
             ...matchedLiveData,
-            id: item.id, // 🌟 THE FIX: Hard-force the exact same original ID string to prevent situation where users isn't redirected to tripDetails page
-            source: "API_HYDRATED" as const, // Promoted to verified data track status flag!
+            id: item.id,
+            source: "API_HYDRATED" as const,
           };
         }
         return item;
       }),
     }));
 
-    // 6. Commit the final structural payload artifact back to your Neon database row
-    await prisma.trip.update({
-      where: { id: tripId, userId: userId },
-      data: {
-        itineraryJson: {
-          ...currentItinerary,
-          timeline: updatedTimeline,
-        } as Prisma.InputJsonValue,
-        status: "COMPLETED" as const,
-      },
+    // Recalculate totalEstimatedCost from updated live + provisional item costs
+    const recalculatedTotalCost =
+      Math.round(
+        updatedTimeline.reduce(
+          (tripSum, day) =>
+            tripSum +
+            day.items.reduce((daySum, item) => daySum + (item.cost || 0), 0),
+          0,
+        ) * 100,
+      ) / 100;
+
+    const finalHydratedItinerary = {
+      ...currentItinerary,
+      totalEstimatedCost: recalculatedTotalCost,
+      timeline: updatedTimeline,
+    };
+
+    // Version-fenced commit + update the matching TripVersion snapshot with hydrated data
+    await prisma.$transaction(async (tx) => {
+      const updated = await tx.trip.updateMany({
+        where: versionWhere,
+        data: {
+          itineraryJson: finalHydratedItinerary as Prisma.InputJsonValue,
+          status: "COMPLETED" as const,
+        },
+      });
+
+      if (updated.count === 0) {
+        console.log(
+          `⏭️ Background Worker: Concurrent edit detected on Trip ${tripId}; skipped overwriting newer version.`,
+        );
+        return;
+      }
+
+      await tx.tripVersion.updateMany({
+        where: {
+          tripId,
+          versionNumber: cleanTripRecord.currentVersion,
+        },
+        data: {
+          itineraryJson: finalHydratedItinerary as Prisma.InputJsonValue,
+        },
+      });
     });
 
     console.log(
-      `🎉 Background Worker: Hydration transaction cycle completed successfully for Trip ID: ${tripId}`,
+      `🎉 Background Worker: Hydration transaction cycle completed successfully for Trip ID: ${tripId} (v${cleanTripRecord.currentVersion})`,
     );
   } catch (error) {
     console.error(
       `❌ Background enrichment worker crashed inside isolated service file for trip ${tripId}:`,
       error,
     );
-
     throw error;
   }
 }

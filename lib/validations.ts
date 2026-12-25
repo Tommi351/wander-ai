@@ -432,7 +432,7 @@ export const ActivityItemSchema = z.object({
   query: z.string().nullable().default(null),
   duration: z.string().default("2 Hours"),
   category: z.string().default("Sightseeing"),
-  rating: z.number().int().nonnegative().nullable().default(null), // 🚀 NEW: Leverage Foursquare's raw live rating float!
+  rating: z.number().nonnegative().nullable().default(null), // 🚀 NEW: Leverage Foursquare's raw live rating float!
   photoUrl: z.string().nullable().default(null), // 🚀 NEW: Standardize visual image asset injection mapping!
 });
 

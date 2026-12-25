@@ -11,8 +11,10 @@ interface DateFormProps {
 
 export function DateForm({ data, onSubmit }: DateFormProps) {
   // Read any pre-existing dates from our global state payload to ensure seamless state hydration
-  const [startDate, setStartDate] = useState(data.tripData.startDate ?? "");
-  const [endDate, setEndDate] = useState(data.tripData.endDate ?? "");
+  const [startDate, setStartDate] = useState(
+    data.tripData.dates?.startDate ?? "",
+  );
+  const [endDate, setEndDate] = useState(data.tripData.dates?.endDate ?? "");
   const [errorAlert, setErrorAlert] = useState<string | null>(null);
 
   // 🛡️ Get tomorrow's date string in YYYY-MM-DD formatting to act as our native minimum calendar gate

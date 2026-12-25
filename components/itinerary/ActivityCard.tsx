@@ -22,7 +22,11 @@ export const ActivityCard = ({
   tripId,
   item: initialItem,
 }: ActivityCardProps) => {
-  const [item, setItem] = useState<ActivityItem>(initialItem);
+  // Instead of copying initialItem into state, store ONLY live polled updates!
+  const [polledItem, setPolledItem] = useState<ActivityItem | null>(null);
+  const item =
+    polledItem && polledItem.id === initialItem.id ? polledItem : initialItem;
+
   const isHydrated = item.source === "API_HYDRATED";
 
   useEffect(() => {
@@ -34,11 +38,13 @@ export const ActivityCard = ({
       return;
     }
 
+    let isCancelled = false;
+
     const pollingInterval = setInterval(async () => {
       try {
         const dynamicItinerary = await getTripStatus(tripId);
 
-        if (!dynamicItinerary) return;
+        if (isCancelled || !dynamicItinerary) return;
 
         // Flatten down timeline items safely using your typed schema contracts
         const allTimelineItems = dynamicItinerary.itinerary?.timeline.flatMap(
@@ -47,7 +53,7 @@ export const ActivityCard = ({
 
         // Primary Target Finder: Attempt to match by unique tracking token ID
         const freshData = allTimelineItems?.find(
-          (i) => i.id === item.id && item.type === "activity",
+          (i) => i.id === item.id && i.type === "activity",
         );
 
         // 🌟 SUCCESS BREAKOUT PATH: Break interval loop if ID reads API_HYDRATED
@@ -55,24 +61,7 @@ export const ActivityCard = ({
           console.log(
             `🎉 Card Hydrator SUCCESS [${item.id}]: Precise ID match secured.`,
           );
-          setItem(freshData as ActivityItem);
-          clearInterval(pollingInterval);
-          return;
-        }
-
-        // Structural FailsafeMatch stuff
-        const structuralFailsafeMatch = allTimelineItems?.find(
-          (i) =>
-            i.type === "activity" &&
-            i.source === "API_HYDRATED" &&
-            i.title === item.title,
-        );
-
-        if (structuralFailsafeMatch) {
-          console.log(
-            `🛡️ Card Hydrator FAILSAFE [${item.id}]: Direct ID failed, but structural fallback succeeded! Breaking loop.`,
-          );
-          setItem(structuralFailsafeMatch as ActivityItem);
+          setPolledItem(freshData as ActivityItem);
           clearInterval(pollingInterval);
           return;
         }
@@ -91,7 +80,10 @@ export const ActivityCard = ({
       }
     }, 4000);
 
-    return () => clearInterval(pollingInterval);
+    return () => {
+      isCancelled = true;
+      clearInterval(pollingInterval);
+    };
   }, [item.id, item.source, item.type, item.title, tripId]);
 
   // 🧱 DYNAMIC VISUAL BADGING THEMES PANEL MATRIX

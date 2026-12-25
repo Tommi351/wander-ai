@@ -48,6 +48,7 @@ export const generateTripBlueprint = inngest.createFunction(
           data: {
             itineraryJson: validatedItinerary as Prisma.InputJsonValue,
             status: "DRAFT",
+            currentVersion: 1,
           },
         }),
         prisma.tripVersion.upsert({
@@ -75,6 +76,7 @@ export const generateTripBlueprint = inngest.createFunction(
         tripId,
         userId,
         validatedItinerary,
+        version: 1,
       },
     });
 
@@ -93,21 +95,30 @@ export const hydrateTripApis = inngest.createFunction(
     ],
     triggers: [tripHydrateRequested],
     onFailure: async ({ event }) => {
-      const { tripId, userId } = event.data.event.data;
+      const { tripId, userId, version } = event.data.event.data;
       // 🌟 THE OBSERVED RECOVERY TRIGGER:
       // If the thread explodes, atomically brand the cell row as FAILED!
       // This alerts the long-polling frontend loaders to stop spinning instantly.
-      await prisma.trip.update({
-        where: { id: tripId, userId: userId },
+      await prisma.trip.updateMany({
+        where: {
+          id: tripId,
+          userId: userId,
+          ...(version !== undefined ? { currentVersion: version } : {}),
+        },
         data: { status: "FAILED" as const },
       });
     },
   },
   async ({ event, step }) => {
-    const { tripId, userId, validatedItinerary } = event.data;
+    const { tripId, userId, validatedItinerary, version } = event.data;
 
     await step.run("execute-background-hydration", async () => {
-      await executeBackgroundHydration(tripId, validatedItinerary, userId);
+      await executeBackgroundHydration(
+        tripId,
+        validatedItinerary,
+        userId,
+        version,
+      );
     });
 
     return { success: true, tripId };

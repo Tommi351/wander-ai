@@ -35,10 +35,6 @@ const TripDetails = async ({ params }: Props) => {
     Array.isArray(trip.itineraryJson.timeline) &&
     trip.itineraryJson.timeline.length > 0;
 
-  if (!hasItinerary) {
-    return <TripCompilingWatcher tripId={tripId} />;
-  }
-
   // Add a defensive check to catch failed background worker
   if (trip.status === "FAILED") {
     return (
@@ -47,6 +43,10 @@ const TripDetails = async ({ params }: Props) => {
         again.
       </div>
     );
+  }
+
+  if (!hasItinerary) {
+    return <TripCompilingWatcher tripId={tripId} />;
   }
 
   // At this point, trip.status is guaranteed to be COMPLETED

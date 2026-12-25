@@ -111,7 +111,7 @@ export const getTripStatus = async (
     });
 
     // 🛡️ Gateway Check 2: If no trip record matches in Neon, fail safely without throwing a crash error
-    if (!trip || !trip.itineraryJson) {
+    if (!trip) {
       console.warn(
         `⚠️ Query Interceptor: No database layout records found matching Trip ID: [${tripId}]`,
       );
@@ -121,8 +121,6 @@ export const getTripStatus = async (
     let parsedItinerary = null;
     let isHydrated = false;
 
-    // Parse the data directly using your existing schema.
-    // This handles the type conversion from a Prisma JSON value to CanonicalItinerary perfectly.
     if (
       trip.itineraryJson &&
       typeof trip.itineraryJson === "object" &&
@@ -130,7 +128,6 @@ export const getTripStatus = async (
     ) {
       parsedItinerary = CanonicalItinerarySchema.parse(trip.itineraryJson);
 
-      // 🌟 THE ARCHITECTURAL REPAIR: Ensure the source flag check guards BOTH item types!
       isHydrated = parsedItinerary.timeline.some((day) =>
         day.items.some(
           (item) =>
@@ -141,7 +138,7 @@ export const getTripStatus = async (
     }
 
     return {
-      status: trip.status, // Holds DRAFT, COMPLETED, or FAILED
+      status: trip.status,
       isHydrated,
       itinerary: parsedItinerary,
     };

@@ -52,7 +52,7 @@ export function adaptFoursquareToActivityItem(
     // Extended UI metadata metrics matching ActivityItemSchema
     query: detailedProfile.name || "",
     duration: "2 Hours",
-    category: detailedProfile.categories?.[0]?.name || fallbackCategory,
+    category: fallbackCategory || "Sightseeing",
     rating: detailedProfile.rating ? Number(detailedProfile.rating) : null,
     photoUrl: computedPhotoUrl,
   };

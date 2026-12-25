@@ -3,6 +3,13 @@ interface GeoTarget {
   mainCity: string;
 }
 
+const escapeRegex = (str: string) => str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+const matchesWholeWord = (input: string, term: string) => {
+  const pattern = new RegExp(`\\b${escapeRegex(term)}\\b`, "i");
+  return pattern.test(input);
+};
+
 /**
  * 🗺️ Enterprise Global Geographic Core Map Matrix:
  *
@@ -80,7 +87,7 @@ const GLOBAL_GEOGRAPHIC_MAP: Record<string, GeoTarget> = {
 
   // 🌟 GEOGRAPHIC NO-RUNWAY EDGE CASE DEFENSE:
   // Automatically routes any Monaco selections straight to the nearest major functional commercial airport hub!
-  monaco: { iata: "NCE", mainCity: "Nice" },
+  monaco: { iata: "NCE", mainCity: "Monaco" },
 };
 
 export function resolveStringToIataCode(inputString: string): string | null {
@@ -97,7 +104,12 @@ export function resolveStringToIataCode(inputString: string): string | null {
   for (const [cityNameKey, targetPayload] of Object.entries(
     GLOBAL_GEOGRAPHIC_MAP,
   )) {
-    if (cleanInput.includes(cityNameKey)) {
+    if (
+      cleanInput === cityNameKey ||
+      cleanInput === targetPayload.iata.toLowerCase() ||
+      matchesWholeWord(cleanInput, cityNameKey) ||
+      matchesWholeWord(cleanInput, targetPayload.iata)
+    ) {
       return targetPayload.iata;
     }
   }
@@ -130,7 +142,12 @@ export function resolveStringToCityCode(inputString: string): string | null {
   for (const [cityNameKey, targetPayload] of Object.entries(
     GLOBAL_GEOGRAPHIC_MAP,
   )) {
-    if (cleanInput.includes(cityNameKey)) {
+    if (
+      cleanInput === cityNameKey ||
+      cleanInput === targetPayload.iata.toLowerCase() ||
+      matchesWholeWord(cleanInput, cityNameKey) ||
+      matchesWholeWord(cleanInput, targetPayload.iata)
+    ) {
       return targetPayload.mainCity;
     }
   }

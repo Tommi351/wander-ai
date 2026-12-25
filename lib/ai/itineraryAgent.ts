@@ -115,7 +115,24 @@ export async function runItineraryEnrichmentAgent(
       if (toolCall.type !== "function") return null;
 
       const toolName = toolCall.function.name;
-      const rawArgs = JSON.parse(toolCall.function.arguments || "{}");
+      let rawArgs: Record<string, unknown>;
+
+      try {
+        rawArgs = JSON.parse(toolCall.function.arguments || "{}");
+      } catch (parseError) {
+        console.warn(
+          `⚠️ [Itinerary Agent] Malformed JSON arguments for ${toolName}:`,
+          toolCall.function.arguments,
+        );
+        return {
+          role: "tool" as const,
+          tool_call_id: toolCall.id,
+          error: parseError,
+          content: JSON.stringify({
+            error: "Invalid JSON arguments. Please retry with valid JSON.",
+          }),
+        };
+      }
 
       console.log(
         `✈️ Agent Core Interceptor (Parallel): Executing [${toolName}]`,
@@ -127,8 +144,14 @@ export async function runItineraryEnrichmentAgent(
         toolOutput = { success: false, error: `Tool ${toolName} not found.` };
       } else {
         // 🌟 THE CLEAN HARMONIZATION: Extract the original item properties straight from the AI parameters!
-        const itemId = rawArgs.id || `fallback_${crypto.randomUUID()}`;
-        const itemTime = rawArgs.time || "08:00 AM";
+        const itemId =
+          typeof rawArgs.id === "string" && rawArgs.id.trim()
+            ? rawArgs.id
+            : `fallback_${crypto.randomUUID()}`;
+        const itemTime =
+          typeof rawArgs.time === "string" && rawArgs.time.trim()
+            ? rawArgs.time
+            : "08:00 AM";
 
         // Inject your aggressive supplier timeout restriction directly into the executor call!
         toolOutput = await executor(rawArgs, itemId, itemTime, passengerCount);

@@ -128,7 +128,7 @@ export async function executeActivitySearchTool(
     // 2. Map category keywords to explicit Foursquare ID tags using a Hierarchy Assignment Pattern (13000 for Dining, 10000 for Landmarks)
     // 🧱 THE ROBUST FALLBACK HIERARCHY TAXONOMY ROUTER
 
-    const normalCategory = String(input.category || "").toLowerCase();
+    const normalCategory = String(input.category || "");
 
     // 1. DISCOVERY PASS (Fetch the ID)
     console.log(

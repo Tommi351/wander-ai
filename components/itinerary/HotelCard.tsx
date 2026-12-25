@@ -11,7 +11,11 @@ interface HotelCardProps {
   item: HotelItem;
 }
 const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
-  const [item, setItem] = useState<HotelItem>(initialItem);
+  // Instead of copying initialItem into state, store ONLY live polled updates!
+  const [polledItem, setPolledItem] = useState<HotelItem | null>(null);
+  const item =
+    polledItem && polledItem.id === initialItem.id ? polledItem : initialItem;
+
   const isHydrated = item.source === "API_HYDRATED";
 
   useEffect(() => {
@@ -42,7 +46,7 @@ const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
 
         // Primary Target Finder: Attempt to match by unique tracking token ID
         const freshData = allTimelineItems?.find(
-          (i) => i.id === item.id && item.type === "accommodation",
+          (i) => i.id === item.id && i.type === "accommodation",
         );
 
         // 🌟 SUCCESS BREAKOUT PATH: Break interval loop if ID reads API_HYDRATED
@@ -50,24 +54,7 @@ const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
           console.log(
             `🎉 Card Hydrator SUCCESS [${item.id}]: Precise ID match secured.`,
           );
-          setItem(freshData as HotelItem);
-          clearInterval(pollingInterval);
-          return;
-        }
-
-        // Structural FailsafeMatch stuff
-        const structuralFailsafeMatch = allTimelineItems?.find(
-          (i) =>
-            i.type === "accommodation" &&
-            i.source === "API_HYDRATED" &&
-            i.title === item.title,
-        );
-
-        if (structuralFailsafeMatch) {
-          console.log(
-            `🛡️ Card Hydrator FAILSAFE [${item.id}]: Direct ID failed, but structural fallback succeeded! Breaking loop.`,
-          );
-          setItem(structuralFailsafeMatch as HotelItem);
+          setPolledItem(freshData as HotelItem);
           clearInterval(pollingInterval);
           return;
         }

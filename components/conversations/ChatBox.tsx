@@ -184,8 +184,10 @@ const ChatBox = ({
           ...prev,
           tripData: {
             ...prev.tripData,
-            startDate: event.value.startDate,
-            endDate: event.value.endDate,
+            dates: {
+              startDate: event.value.startDate,
+              endDate: event.value.endDate,
+            },
           },
         }));
 

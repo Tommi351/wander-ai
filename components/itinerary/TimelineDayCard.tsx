@@ -57,7 +57,7 @@ const TimelineDayCard = ({ day, tripId }: Props) => {
               <div className="space-y-3">
                 {items.map((item) => (
                   <TimelineItemRenderer
-                    key={item.id}
+                    key={`${item.id}-${item.source}-${item.title}`}
                     item={item}
                     tripId={tripId}
                   />
