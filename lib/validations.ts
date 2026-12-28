@@ -368,8 +368,14 @@ export const VerificationSourceSchema = z.enum([
   "CACHE_MATCH",
 ]);
 
+export const BaseItemSchema = z.object({
+  isBooked: z.boolean().default(false),
+  confirmationNumber: z.string().nullable().default(null),
+});
+
 // ✈️ Track-Safe Flight Blueprint
 export const FlightItemSchema = z.object({
+  ...BaseItemSchema.shape,
   id: z.string(), // E.g., "flight_suggested_1" or "flight_amadeus_xyz"
   type: z.literal("flight"),
   time: z.string(),
@@ -392,6 +398,7 @@ export const FlightItemSchema = z.object({
 
 // 🏨 Track-Safe Accommodation Blueprint
 export const HotelItemSchema = z.object({
+  ...BaseItemSchema.shape,
   id: z.string(),
   type: z.literal("accommodation"),
   time: z.string().default("03:00 PM"), // Check-in time anchor
@@ -419,6 +426,7 @@ export const HotelItemSchema = z.object({
 
 // 🍽️ Track-Safe Activity Blueprint
 export const ActivityItemSchema = z.object({
+  ...BaseItemSchema.shape,
   id: z.string(),
   type: z.literal("activity"),
   time: z.string(),

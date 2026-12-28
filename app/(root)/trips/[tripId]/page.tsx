@@ -70,7 +70,12 @@ const TripDetails = async ({ params }: Props) => {
         </div>
 
         {/* Chronological Loop Engine */}
-        <TimelineDayList timeline={itineraryJson.timeline} tripId={tripId} />
+        <TimelineDayList
+          timeline={itineraryJson.timeline}
+          tripId={tripId}
+          destination={itineraryJson.destination}
+          travelers={trip.travelers ?? undefined}
+        />
 
         {/* Phase 8: Follow-Up Edit Drawer */}
         <ItineraryEditorDrawer

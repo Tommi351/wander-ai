@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { type TripCard } from "@/types/global";
 import { CalendarDays, MapPin, Wallet } from "lucide-react";
 import { MoreOptionsMenu } from "./MoreOptionsMenu";
@@ -12,8 +13,13 @@ const TripCard = ({ trip }: TripCard) => {
 
   return (
     <div className="group block rounded-xl border bg-white p-5 shadow-sm transition hover:shadow-md">
-      <div className="flex items-start justify-between">
-        <h2 className="text-lg font-semibold">{trip.title}</h2>
+      <div className="flex items-start justify-between gap-2">
+        <Link
+          href={`/trips/${trip.id}`}
+          className="text-lg font-semibold text-slate-900 hover:text-blue-600 transition-colors"
+        >
+          {trip.title}
+        </Link>
 
         <MoreOptionsMenu tripId={trip.id} />
       </div>
@@ -27,7 +33,21 @@ const TripCard = ({ trip }: TripCard) => {
         {start && end && (
           <div className="flex items-center gap-2">
             <CalendarDays size={16} />
-            {start.toLocaleDateString()} – {end.toLocaleDateString()}
+            <span>
+              {start.toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "UTC",
+              })}{" "}
+              –{" "}
+              {end.toLocaleDateString("en-US", {
+                month: "short",
+                day: "numeric",
+                year: "numeric",
+                timeZone: "UTC",
+              })}
+            </span>
             {totalDays && (
               <span className="ml-auto font-medium">
                 {totalDays} day{totalDays > 1 ? "s" : ""}
@@ -45,8 +65,7 @@ const TripCard = ({ trip }: TripCard) => {
 
       <div className="mt-5 flex items-center justify-between">
         <span
-          className={`rounded-full px-2 py-1 text-xs font-medium
-          ${
+          className={`rounded-full px-2 py-1 text-xs font-medium ${
             trip.status === "DRAFT"
               ? "bg-yellow-100 text-yellow-800"
               : "bg-green-100 text-green-800"
