@@ -14,12 +14,14 @@ const TripCard = ({ trip }: TripCard) => {
   return (
     <div className="group block rounded-xl border bg-white p-5 shadow-sm transition hover:shadow-md">
       <div className="flex items-start justify-between gap-2">
-        <Link
-          href={`/trips/${trip.id}`}
-          className="text-lg font-semibold text-slate-900 hover:text-blue-600 transition-colors"
-        >
-          {trip.title}
-        </Link>
+        <h2 className="text-lg font-semibold text-slate-900">
+          <Link
+            href={`/trips/${trip.id}`}
+            className="hover:text-blue-600 transition-colors"
+          >
+            {trip.title}
+          </Link>
+        </h2>
 
         <MoreOptionsMenu tripId={trip.id} />
       </div>

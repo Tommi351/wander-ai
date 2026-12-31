@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { TripStatus } from "./generated/prisma";
-import { kMaxLength } from "buffer";
 
 export const CreateTripSchema = z
   .object({

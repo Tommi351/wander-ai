@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { ActivityItem } from "@/lib/validations";
 import { getTripStatus } from "@/lib/queries/trip.queries";
 import {
@@ -29,16 +29,13 @@ export const ActivityCard = ({
   travelers,
 }: ActivityCardProps) => {
   const [polledItem, setPolledItem] = useState<ActivityItem | null>(null);
-  const [optimisticBooked, setOptimisticBooked] = useState<boolean | null>(
-    null,
-  );
+  const [isBooked, setOptimisticBooked] = useOptimistic(initialItem.isBooked);
   const [isPending, startTransition] = useTransition();
 
   const item =
     polledItem && polledItem.id === initialItem.id ? polledItem : initialItem;
 
   const isHydrated = item.source === "API_HYDRATED";
-  const isBooked = optimisticBooked ?? item.isBooked;
 
   useEffect(() => {
     if (item.source === "API_HYDRATED") return;
@@ -94,15 +91,19 @@ export const ActivityCard = ({
 
   const handleBookingToggle = () => {
     const nextBooked = !isBooked;
-    setOptimisticBooked(nextBooked);
     startTransition(async () => {
-      const res = await updateItemBookingAction({
-        tripId,
-        itemId: item.id,
-        isBooked: nextBooked,
-      });
-      if (!res.success) {
-        setOptimisticBooked(!nextBooked);
+      setOptimisticBooked(nextBooked);
+      try {
+        const res = await updateItemBookingAction({
+          tripId,
+          itemId: item.id,
+          isBooked: nextBooked,
+        });
+        if (!res.success) {
+          setOptimisticBooked(!nextBooked);
+        }
+      } catch (error) {
+        console.error("Network error updating booking status: ", error);
       }
     });
   };

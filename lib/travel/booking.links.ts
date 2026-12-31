@@ -7,49 +7,72 @@ export interface ResolvedBookingLink {
   provider: string;
 }
 
+const isSafeHttpsUrl = (rawUrl: string): URL | null => {
+  try {
+    const parsed = new URL(rawUrl);
+    return parsed.protocol === "https:" ? parsed : null;
+  } catch {
+    return null;
+  }
+};
+
+const isBookingComHost = (hostname: string): boolean => {
+  const lower = hostname.toLowerCase();
+  return lower === "booking.com" || lower.endsWith(".booking.com");
+};
+
 export const resolveItemBookingUrl = (
   item: TimelineItem,
   context?: { destination?: string; travelers?: number },
 ): ResolvedBookingLink => {
   if (item.type === "flight") {
-    const normalizedAirline = item.airline?.trim().toLowerCase() ?? "";
-    if (item.bookingUrl)
+    const safeDirectUrl = item.bookingUrl
+      ? isSafeHttpsUrl(item.bookingUrl)
+      : null;
+
+    if (safeDirectUrl) {
       return {
-        url: item.bookingUrl,
-        // Im confused with label
+        url: safeDirectUrl.toString(),
         label: item.airline ? `Book on ${item.airline}` : "Book Flight",
         provider: item.airline || "Airline",
       };
+    }
 
-    const matchedEntry = normalizedAirline
-      ? Object.entries(AIRLINE_BOOKING_URLS).find(
-          ([key]) =>
-            normalizedAirline === key || normalizedAirline.includes(key),
-        )
+    const normalizedAirline = item.airline?.trim().toLowerCase() ?? "";
+    const directAirlineUrl = normalizedAirline
+      ? AIRLINE_BOOKING_URLS[normalizedAirline]
       : undefined;
 
-    if (matchedEntry) {
+    if (directAirlineUrl) {
       return {
-        url: matchedEntry[1],
+        url: directAirlineUrl,
         label: `Book on ${item.airline || "Airline"}`,
         provider: item.airline || "Airline",
       };
     }
 
-    const originPart = item.departureAirport;
-    const destPart = item.arrivalAirport || context?.destination;
-    const datePart = item.departureTime?.slice(0, 10);
-    const travelersPart = Math.max(context?.travelers || 1, 1);
+    const originPart = item.departureAirport
+      ? `from ${item.departureAirport}`
+      : "";
+    const destPart =
+      item.arrivalAirport || context?.destination
+        ? `to ${item.arrivalAirport || context?.destination}`
+        : "";
+    const datePart = item.departureTime
+      ? `on ${item.departureTime.slice(0, 10)}`
+      : "";
+    const travelersCount = Math.max(context?.travelers || 1, 1);
+    const travelersPart = `${travelersCount} ${travelersCount === 1 ? "adult" : "adults"}`;
 
-    const travelArray = [
+    const travelQuery = [
       "Flights",
-      destPart,
       originPart,
+      destPart,
       datePart,
       travelersPart,
-    ];
-
-    const travelQuery = travelArray.filter(Boolean).join(" ");
+    ]
+      .filter(Boolean)
+      .join(" ");
 
     return {
       url: `https://google.com/travel/flights?q=${encodeURIComponent(travelQuery)}`,
@@ -60,43 +83,37 @@ export const resolveItemBookingUrl = (
 
   if (item.type === "accommodation") {
     const travelers = Math.max(context?.travelers || 1, 1);
+    const safeHotelUrl = item.bookingUrl
+      ? isSafeHttpsUrl(item.bookingUrl)
+      : null;
 
-    if (item.bookingUrl)
-      try {
-        const parsedUrl = new URL(item.bookingUrl);
-
-        if (item.checkInDate)
-          parsedUrl.searchParams.set("checkin", item.checkInDate);
-        if (item.checkOutDate)
-          parsedUrl.searchParams.set("checkout", item.checkOutDate);
-
-        parsedUrl.searchParams.set("group_adults", String(travelers));
-
-        return {
-          url: parsedUrl.toString(),
-          label: "Book on Booking.com",
-          provider: "Booking.com",
-        };
-      } catch (error) {
-        return {
-          url: item.bookingUrl,
-          // Im confused with label
-          label: "Book on Booking.com",
-          provider: "Booking.com",
-        };
+    if (safeHotelUrl && isBookingComHost(safeHotelUrl.hostname)) {
+      if (item.checkInDate) {
+        safeHotelUrl.searchParams.set("checkin", item.checkInDate);
       }
+      if (item.checkOutDate) {
+        safeHotelUrl.searchParams.set("checkout", item.checkOutDate);
+      }
+      safeHotelUrl.searchParams.set("group_adults", String(travelers));
+
+      return {
+        url: safeHotelUrl.toString(),
+        label: "Book on Booking.com",
+        provider: "Booking.com",
+      };
+    }
 
     const fallbackUrl = new URL("https://booking.com/searchresults.html");
     const placeHint = context?.destination || item.location?.address || "";
     const searchQuery = [item.title, placeHint].filter(Boolean).join(" ");
 
     fallbackUrl.searchParams.set("ss", searchQuery);
-
-    if (item.checkInDate)
+    if (item.checkInDate) {
       fallbackUrl.searchParams.set("checkin", item.checkInDate);
-    if (item.checkOutDate)
+    }
+    if (item.checkOutDate) {
       fallbackUrl.searchParams.set("checkout", item.checkOutDate);
-
+    }
     fallbackUrl.searchParams.set("group_adults", String(travelers));
 
     return {
@@ -107,9 +124,10 @@ export const resolveItemBookingUrl = (
   }
 
   // Activities & Dining
-  if (item.bookingUrl) {
+  const safeVenueUrl = item.bookingUrl ? isSafeHttpsUrl(item.bookingUrl) : null;
+  if (safeVenueUrl) {
     return {
-      url: item.bookingUrl,
+      url: safeVenueUrl.toString(),
       label: "Official Website",
       provider: "Venue",
     };

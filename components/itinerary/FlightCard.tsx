@@ -1,7 +1,7 @@
 // components/itinerary/FlightCard.tsx
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { FlightItem } from "@/lib/validations";
 import { getTripStatus } from "@/lib/queries/trip.queries";
 import { resolveItemBookingUrl } from "@/lib/travel/booking.links";
@@ -21,15 +21,12 @@ export function FlightCard({
   travelers,
 }: FlightCardProps) {
   const [polledItem, setPolledItem] = useState<FlightItem | null>(null);
-  const [optimisticBooked, setOptimisticBooked] = useState<boolean | null>(
-    null,
-  );
+  const [isBooked, setOptimisticBooked] = useOptimistic(initialItem.isBooked);
   const [isPending, startTransition] = useTransition();
 
   const item =
     polledItem && polledItem.id === initialItem.id ? polledItem : initialItem;
   const isHydrated = item.source === "API_HYDRATED";
-  const isBooked = optimisticBooked ?? item.isBooked;
 
   useEffect(() => {
     if (item.source === "API_HYDRATED") return;
@@ -76,17 +73,21 @@ export function FlightCard({
   const bookingLink = resolveItemBookingUrl(item, { destination, travelers });
   const isMultiSegment = Boolean(item.flightNumber?.includes("/"));
 
-  const handleToggleBooked = () => {
+  const handleBookingToggle = () => {
     const nextBooked = !isBooked;
-    setOptimisticBooked(nextBooked);
     startTransition(async () => {
-      const res = await updateItemBookingAction({
-        tripId,
-        itemId: item.id,
-        isBooked: nextBooked,
-      });
-      if (!res.success) {
-        setOptimisticBooked(!nextBooked);
+      setOptimisticBooked(nextBooked);
+      try {
+        const res = await updateItemBookingAction({
+          tripId,
+          itemId: item.id,
+          isBooked: nextBooked,
+        });
+        if (!res.success) {
+          setOptimisticBooked(!nextBooked);
+        }
+      } catch (error) {
+        console.error("Network error updating booking status: ", error);
       }
     });
   };
@@ -189,7 +190,7 @@ export function FlightCard({
         <div className="flex items-center gap-2">
           <button
             type="button"
-            onClick={handleToggleBooked}
+            onClick={handleBookingToggle}
             disabled={isPending}
             className={`text-[10px] font-bold px-2.5 py-1.5 rounded-lg border transition-all duration-150 cursor-pointer ${
               isBooked
