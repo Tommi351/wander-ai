@@ -10,6 +10,48 @@ const matchesWholeWord = (input: string, term: string) => {
   return pattern.test(input);
 };
 
+export const AIRLINE_BOOKING_URLS: Record<string, string> = {
+  // North America (Canada & US)
+  "air canada": "https://aircanada.com",
+  westjet: "https://westjet.com",
+  "porter airlines": "https://flyporter.com",
+  "air transat": "https://airtransat.com",
+  united: "https://united.com",
+  "united airlines": "https://united.com",
+  delta: "https://delta.com",
+  "delta air lines": "https://delta.com",
+  american: "https://aa.com",
+  "american airlines": "https://aa.com",
+  alaska: "https://alaskaair.com",
+  "alaska airlines": "https://alaskaair.com",
+  jetblue: "https://jetblue.com",
+  southwest: "https://southwest.com",
+
+  // Europe
+  "british airways": "https://britishairways.com",
+  lufthansa: "https://lufthansa.com",
+  "air france": "https://airfrance.com",
+  klm: "https://klm.com",
+  swiss: "https://swiss.com",
+  iberia: "https://iberia.com",
+  "virgin atlantic": "https://virginatlantic.com",
+  icelandair: "https://icelandair.com",
+  "turkish airlines": "https://turkishairlines.com",
+
+  // Asia-Pacific & Middle East
+  "japan airlines": "https://jal.co.jp",
+  ana: "https://ana.co.jp",
+  "all nippon airways": "https://ana.co.jp",
+  "cathay pacific": "https://cathaypacific.com",
+  "singapore airlines": "https://singaporeair.com",
+  "korean air": "https://koreanair.com",
+  qantas: "https://qantas.com",
+  "air new zealand": "https://airnewzealand.com",
+  emirates: "https://emirates.com",
+  "qatar airways": "https://qatarairways.com",
+  "etihad airways": "https://etihad.com",
+};
+
 /**
  * 🗺️ Enterprise Global Geographic Core Map Matrix:
  *

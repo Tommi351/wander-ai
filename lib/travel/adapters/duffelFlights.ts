@@ -74,6 +74,8 @@ export function adaptDuffelToFlightItem(
     arrivalTime: lastSegment?.arriving_at || null,
 
     // The golden key required for Phase 9 checkout automation
+    isBooked: false,
+    confirmationNumber: null,
     offerId: bestOffer.id || null,
   };
 }

@@ -1,29 +1,37 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useOptimistic, useState, useTransition } from "react";
 import { HotelItem } from "@/lib/validations";
 import { getTripStatus } from "@/lib/queries/trip.queries";
 import { Hotel, Star, MessageSquare } from "lucide-react";
-import Image from "next/image";
+import { resolveItemBookingUrl } from "@/lib/travel/booking.links";
+import { updateItemBookingAction } from "@/lib/actions/booking.action";
 
 interface HotelCardProps {
   tripId: string;
   item: HotelItem;
+  destination?: string;
+  travelers?: number;
 }
-const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
-  // Instead of copying initialItem into state, store ONLY live polled updates!
+
+const HotelCard = ({
+  tripId,
+  item: initialItem,
+  destination,
+  travelers,
+}: HotelCardProps) => {
   const [polledItem, setPolledItem] = useState<HotelItem | null>(null);
+  const [isBooked, setOptimisticBooked] = useOptimistic(initialItem.isBooked);
+  const [isPending, startTransition] = useTransition();
+
   const item =
     polledItem && polledItem.id === initialItem.id ? polledItem : initialItem;
 
   const isHydrated = item.source === "API_HYDRATED";
 
   useEffect(() => {
-    // 🛡️ Circuit Breaker: If the item arrived pre-hydrated, terminate the polling sequence instantly
     if (item.source === "API_HYDRATED") return;
 
-    // 🛡️ Guard Rail 2: CRITICAL! Block execution immediately if tripId is invalid or undefined!
-    // This completely stops your code from making invalid database queries.
     if (!tripId || tripId === "undefined") {
       console.error(
         `❌ HotelCard Execution Blocked: Received invalid Trip ID token [${tripId}]`,
@@ -31,29 +39,22 @@ const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
       return;
     }
 
-    // 🔄 Poll your database status endpoint every 3 seconds to watch for the background worker's write
+    let isCancelled = false;
+
     const pollingInterval = setInterval(async () => {
       try {
-        // Get dynamic itinerary
         const dynamicItinerary = await getTripStatus(tripId);
+        if (isCancelled || !dynamicItinerary) return;
 
-        if (!dynamicItinerary) return;
-
-        // Flatten down timeline items safely using your typed schema contracts
         const allTimelineItems = dynamicItinerary?.itinerary?.timeline.flatMap(
           (day) => day.items,
         );
 
-        // Primary Target Finder: Attempt to match by unique tracking token ID
         const freshData = allTimelineItems?.find(
           (i) => i.id === item.id && i.type === "accommodation",
         );
 
-        // 🌟 SUCCESS BREAKOUT PATH: Break interval loop if ID reads API_HYDRATED
         if (freshData && freshData.source === "API_HYDRATED") {
-          console.log(
-            `🎉 Card Hydrator SUCCESS [${item.id}]: Precise ID match secured.`,
-          );
           setPolledItem(freshData as HotelItem);
           clearInterval(pollingInterval);
           return;
@@ -70,10 +71,39 @@ const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
       }
     }, 3000);
 
-    return () => clearInterval(pollingInterval);
-  }, [item.id, item.type, item.source, item.title, tripId]);
+    return () => {
+      isCancelled = true;
+      clearInterval(pollingInterval);
+    };
+  }, [item.id, item.source, tripId]);
+
+  const bookingLink = resolveItemBookingUrl(item, { destination, travelers });
+
+  const handleBookingToggle = () => {
+    const nextBooked = !isBooked;
+    startTransition(async () => {
+      setOptimisticBooked(nextBooked);
+      try {
+        const res = await updateItemBookingAction({
+          tripId,
+          itemId: item.id,
+          isBooked: nextBooked,
+        });
+        if (!res.success) {
+          setOptimisticBooked(!nextBooked);
+        }
+      } catch (error) {
+        console.error("Network error updating booking status: ", error);
+      }
+    });
+  };
+
   return (
-    <div className="flex-1 w-full flex flex-col justify-between min-w-0 sm:pl-2">
+    <div
+      className={`flex-1 w-full flex flex-col justify-between min-w-0 sm:pl-2 rounded-xl transition-all duration-200 ${
+        isBooked ? "bg-emerald-50/20" : ""
+      }`}
+    >
       <div className="w-full">
         {/* Header Metric Line Row */}
         <div className="flex flex-row items-center justify-between gap-x-2 gap-y-1 mb-1.5 w-full">
@@ -81,16 +111,23 @@ const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
             <Hotel className="h-3 w-3 text-slate-400" /> Accommodation Anchor
           </span>
 
-          {/* Dynamic Rating Stars render row */}
-          {isHydrated && item.propertyClass && (
-            <div className="flex items-center text-amber-400 shrink-0">
-              {Array.from({ length: Math.min(item.propertyClass, 5) }).map(
-                (_, i) => (
-                  <Star key={i} className="h-3 w-3 fill-current" />
-                ),
-              )}
-            </div>
-          )}
+          <div className="flex items-center gap-2 shrink-0">
+            {isBooked && (
+              <span className="text-[9px] px-2 py-0.5 font-extrabold uppercase tracking-wider rounded-sm bg-emerald-50 text-emerald-700 border border-emerald-200">
+                Booked ✓
+              </span>
+            )}
+
+            {isHydrated && item.propertyClass && (
+              <div className="flex items-center text-amber-400">
+                {Array.from({ length: Math.min(item.propertyClass, 5) }).map(
+                  (_, i) => (
+                    <Star key={i} className="h-3 w-3 fill-current" />
+                  ),
+                )}
+              </div>
+            )}
+          </div>
         </div>
 
         {/* Hotel Name Title Container */}
@@ -101,7 +138,6 @@ const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
         {/* Location Vector Layout */}
         <div className="flex items-start space-x-1.5 mt-2 w-full min-w-0">
           <span className="text-xs shrink-0 mt-0.5">📍</span>
-          {/* 🚀 FLEX-GROW RADICAL EXPANSION: Ensure text stretches out across the entire center layout grid */}
           <p className="text-xs text-slate-500 font-medium leading-relaxed whitespace-pre-line wrap-break-word flex-1 w-full">
             {item.location?.address || "Address parsing allocation active..."}
           </p>
@@ -124,38 +160,53 @@ const HotelCard = ({ tripId, item: initialItem }: HotelCardProps) => {
         )}
       </div>
 
-      {/* Action and Timing Meta Control Row Footer */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mt-5 pt-3 border-t border-slate-100 w-full">
-        <div className="flex gap-2">
-          <span className="text-[10px] bg-slate-50 border border-slate-100/80 text-slate-600 px-2.5 py-1 rounded-md font-bold tracking-tight">
-            {item.nights} Night(s)
-          </span>
-          <span className="text-[10px] bg-slate-50 border border-slate-100/80 text-slate-600 px-2.5 py-1 rounded-md font-bold tracking-tight">
-            Out: {item.checkOut || "11:00 AM"}
-          </span>
-        </div>
-
-        {/* Financial cost tracking block */}
-        <div className="w-full sm:w-auto flex items-center justify-between sm:justify-end gap-4">
-          <div className="text-left sm:text-right">
-            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">
-              Total Stay Cost
+      {/* Action and Timing Meta Control Footer: Clean 2-Row Split */}
+      <div className="flex flex-col gap-2.5 mt-5 pt-3 border-t border-slate-100 w-full">
+        {/* Row 1: Stay Duration Pills + Total Cost */}
+        <div className="flex items-center justify-between gap-2 w-full">
+          <div className="flex flex-wrap gap-2">
+            <span className="text-[10px] bg-slate-50 border border-slate-100/80 text-slate-600 px-2.5 py-1 rounded-md font-bold tracking-tight">
+              {item.nights} Night(s)
             </span>
-            <span className="text-xl font-black text-slate-900 tracking-tight block leading-none">
-              {item.cost === 0 ? "FREE" : `$${item.cost.toLocaleString()}`}
+            <span className="text-[10px] bg-slate-50 border border-slate-100/80 text-slate-600 px-2.5 py-1 rounded-md font-bold tracking-tight">
+              Out: {item.checkOut || "11:00 AM"}
             </span>
           </div>
 
+          <div className="text-right shrink-0">
+            <span className="text-[8px] font-bold text-slate-400 uppercase tracking-wider block">
+              Total Stay Cost
+            </span>
+            <span className="text-lg font-black text-slate-900 tracking-tight block leading-none">
+              {item.cost === 0 ? "FREE" : `$${item.cost.toLocaleString()}`}
+            </span>
+          </div>
+        </div>
+
+        {/* Row 2: Booking Toggle + External Booking CTA */}
+        <div className="flex items-center justify-end gap-2 w-full">
           <button
-            disabled={!isHydrated}
-            className={`text-[10px] font-bold px-4 py-2 rounded-lg border transition-all duration-150 shrink-0 ${
-              isHydrated
-                ? "bg-slate-900 border-slate-900 text-white hover:bg-slate-800 cursor-pointer shadow-xs active:scale-98"
-                : "bg-slate-50 border-slate-100 text-slate-400 cursor-not-allowed"
+            type="button"
+            disabled={isPending}
+            onClick={handleBookingToggle}
+            className={`text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-all duration-150 shrink-0 cursor-pointer ${
+              isBooked
+                ? "bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100"
+                : "bg-white border-slate-200 text-slate-600 hover:bg-slate-50"
             }`}
           >
-            {isHydrated ? "Select Room" : "Locking Rates..."}
+            {isBooked ? "Booked ✓" : "Mark Booked"}
           </button>
+
+          <a
+            href={bookingLink.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-[11px] font-bold px-3.5 py-1.5 rounded-lg bg-slate-900 border border-slate-900 text-white hover:bg-slate-800 transition-all duration-150 inline-flex items-center gap-1.5 shrink-0 shadow-xs"
+          >
+            <span>{bookingLink.label}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
         </div>
       </div>
     </div>

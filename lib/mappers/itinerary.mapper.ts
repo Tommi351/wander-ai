@@ -35,6 +35,8 @@ export function mapLLMItemToCanonicalItem(
         arrivalAirport: item.arrivalAirport || null,
         departureTime: item.departureTime || null,
         arrivalTime: item.arrivalTime || null,
+        isBooked: false,
+        confirmationNumber: null,
         offerId: null,
       };
 
@@ -59,6 +61,8 @@ export function mapLLMItemToCanonicalItem(
         checkIn: "03:00 PM",
         checkOut: "11:00 AM",
         nights: Number(item.nights) || 1,
+        isBooked: false,
+        confirmationNumber: null,
       };
 
     case "activity":
@@ -76,6 +80,8 @@ export function mapLLMItemToCanonicalItem(
         category: item.category || "Sightseeing",
         rating: null,
         photoUrl: null,
+        isBooked: false,
+        confirmationNumber: null,
       };
 
     default:

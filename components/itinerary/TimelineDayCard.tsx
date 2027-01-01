@@ -6,11 +6,11 @@ import { TimelineItemRenderer } from "./TimelineItemRenderer";
 type Props = {
   day: ItineraryDay;
   tripId: string;
+  destination?: string;
+  travelers?: number;
 };
 
 const getSection = (time: string) => {
-  // Cleanly split the string parameters to extract the hour token and meridiem string
-  // Handles values like "03:00 PM" -> parts: ["03", "00 PM"]
   const parts = time.split(":");
   if (parts.length < 2) return "Morning";
 
@@ -18,7 +18,6 @@ const getSection = (time: string) => {
   const isPM = parts[1].toLowerCase().includes("pm");
   const isAM = parts[1].toLowerCase().includes("am");
 
-  // Standardize values to an ironclad 24-hour military timeline matrix
   if (isPM && hour !== 12) hour += 12;
   if (isAM && hour === 12) hour = 0;
 
@@ -27,7 +26,7 @@ const getSection = (time: string) => {
   return "Evening";
 };
 
-const TimelineDayCard = ({ day, tripId }: Props) => {
+const TimelineDayCard = ({ day, tripId, destination, travelers }: Props) => {
   const grouped = {
     Morning: day.items.filter((i) => getSection(i.time) === "Morning"),
     Afternoon: day.items.filter((i) => getSection(i.time) === "Afternoon"),
@@ -60,6 +59,8 @@ const TimelineDayCard = ({ day, tripId }: Props) => {
                     key={`${item.id}-${item.source}-${item.title}`}
                     item={item}
                     tripId={tripId}
+                    destination={destination}
+                    travelers={travelers}
                   />
                 ))}
               </div>
